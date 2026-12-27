@@ -13,16 +13,19 @@ if ! python3 -c 'import PIL' 2>/dev/null; then
   exit 1
 fi
 
+mkdir -p "phone-icon/data/ttdb/ui/ttdb_ui.ttpf"
+
 python3 - <<'PY'
+import os
 from PIL import Image, ImageDraw
 
 art = Image.open("assets/GTAndroidLink-art.png").convert("RGBA")
 
 # The in-game tile and the repository icon: the artwork at the two sizes used.
 art.resize((256, 256), Image.LANCZOS).save("assets/GTAndroidLink-icon.png")
-art.resize((128, 128), Image.LANCZOS).save(
-    "phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png"
-)
+tile = "phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png"
+os.makedirs(os.path.dirname(tile), exist_ok=True)
+art.resize((128, 128), Image.LANCZOS).save(tile)
 
 # A wide banner for the README. Palm reads a mod's picture from the README, and
 # only takes one big enough and wide enough to be a picture rather than an icon,
