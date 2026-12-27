@@ -77,6 +77,8 @@ private:
     std::vector<Notif> items_;  // newest first
     std::unordered_set<int64_t> seen_;
     std::unordered_set<int64_t> dbSeen_;  // ids actually read out of the database
+    std::unordered_set<int64_t> gone_;    // dropped ones that must not come back
+    std::unordered_set<uint64_t> footprints_;  // what the listed ones say
     std::vector<Notif> popups_;
     uint64_t version_ = 1;
     bool first_ = true;
