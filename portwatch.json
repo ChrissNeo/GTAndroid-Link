@@ -12,7 +12,7 @@
   "releaseAsset": "GTAndroidLink-1.1.5.zip",
   "installTarget": "vodka-mods",
   "files": [
-    "asi/GTAndroidLink.asi"
+    "GTAndroidLink.asi"
   ],
   "dependencies": []
 }

@@ -121,13 +121,46 @@ bool isWindowCandidate(IUIAutomationElement* w) {
            cls.find(L"ShellExperienceHost") != std::wstring::npos;
 }
 
+bool buttonsOf(IUIAutomationElement* container, IUIAutomationCondition* cond,
+               IUIAutomationElementArray** arr);
+bool isNamed(const std::wstring& name, const wchar_t* const* names, int count);
+const wchar_t* const* sendNames();
+extern const int kSendNames;
+
+// Whitespace folded, so a body the toast wrapped differently still matches.
+std::wstring squeeze(const std::wstring& s) {
+    std::wstring out;
+    out.reserve(s.size());
+    for (wchar_t c : s)
+        if (c != L' ' && c != L'\t' && c != L'\r' && c != L'\n') out.push_back(c);
+    return out;
+}
+
 bool matchesText(const std::wstring& text, const std::wstring& title, const std::wstring& body) {
-    if (title.size() >= 3 && containsIW(text, title)) return true;
-    if (body.size() >= 8) {
+    if (title.size() >= 2 && containsIW(text, title)) return true;
+    if (body.size() >= 6) {
         const std::wstring prefix = body.substr(0, (std::min)(size_t(28), body.size()));
         if (containsIW(text, prefix)) return true;
+        if (containsIW(squeeze(text), squeeze(prefix))) return true;
     }
     return false;
+}
+
+bool hasSendButton(Ua& ua, IUIAutomationElement* container) {
+    IUIAutomationElementArray* arr = nullptr;
+    bool found = false;
+    if (buttonsOf(container, ua.buttonCond, &arr)) {
+        int n = 0;
+        arr->get_Length(&n);
+        for (int i = 0; i < n && !found; ++i) {
+            IUIAutomationElement* b = nullptr;
+            if (FAILED(arr->GetElement(i, &b)) || !b) continue;
+            found = isNamed(elemName(b), sendNames(), kSendNames);
+            b->Release();
+        }
+        arr->Release();
+    }
+    return found;
 }
 
 const wchar_t* const* sendNames() {
@@ -139,7 +172,7 @@ const wchar_t* const* sendNames() {
     };
     return kNames;
 }
-constexpr int kSendNames = 12;
+inline constexpr int kSendNames = 12;
 
 const wchar_t* const* replyNames() {
     static const wchar_t* const kNames[] = {
@@ -297,7 +330,33 @@ bool replyInWindow(Ua& ua, IUIAutomationElement* w, const Ctx& ctx) {
         }
     }
     all->Release();
-    if (!anchor) return false;
+    if (!anchor) {
+        // The words did not match, but if the window holds exactly one reply box
+        // it can only be this notification's: use it rather than give up.
+        IUIAutomationElementArray* edits = nullptr;
+        if (SUCCEEDED(w->FindAll(TreeScope_Descendants, ua.editCond, &edits)) && edits) {
+            int ne = 0;
+            edits->get_Length(&ne);
+            if (ne == 1) {
+                IUIAutomationElement* edit = nullptr;
+                if (SUCCEEDED(edits->GetElement(0, &edit)) && edit) {
+                    IUIAutomationElement* box = containerWithEdit(ua, edit);
+                    edit->Release();
+                    if (box && hasSendButton(ua, box)) {
+                        vlog("reply: no text match, answering in the only reply box on screen");
+                        const bool ok = answerInContainer(ua, box, ctx.text);
+                        box->Release();
+                        if (ok) return true;
+                    } else if (box) {
+                        box->Release();
+                    }
+                }
+            }
+            edits->Release();
+        }
+        vlogf("reply: no notification matched %d elements", n);
+        return false;
+    }
 
     // Expanded: the box is already in the notification's item.
     IUIAutomationElement* container = containerWithEdit(ua, anchor);
@@ -305,6 +364,7 @@ bool replyInWindow(Ua& ua, IUIAutomationElement* w, const Ctx& ctx) {
         const bool ok = answerInContainer(ua, container, ctx.text);
         container->Release();
         if (ok) return true;
+        vlog("reply: found the notification but could not answer in it");
     }
 
     // Collapsed (the notification centre): click the item's own Reply button,
@@ -379,10 +439,11 @@ DWORD WINAPI replyThread(void* p) {
 
     Ua ua;
     if (ua.init()) {
+        vlog("reply: looking for the notification from " + ctx->app);
         // A toast animates in, and the reply box of a collapsed notification
         // is made a moment after its Reply button is pressed, so look a few
         // times before giving up on the notification being there at all.
-        for (int attempt = 0; attempt < 3 && r.kind != ReplyResult::Sent; ++attempt) {
+        for (int attempt = 0; attempt < 4 && r.kind != ReplyResult::Sent; ++attempt) {
             if (attempt > 0) Sleep(250);
             if (replyOnce(ua, *ctx)) {
                 r.kind = ReplyResult::Sent;
@@ -390,6 +451,8 @@ DWORD WINAPI replyThread(void* p) {
             }
         }
         ua.release();
+        if (r.kind != ReplyResult::Sent)
+            vlog("reply: no reply was sent to " + ctx->app + " after 4 tries");
     }
 
     if (r.kind != ReplyResult::Sent) {
