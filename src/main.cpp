@@ -752,7 +752,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.1.5 starting");
+    vlog("GTAndroid Link 1.1.6 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);

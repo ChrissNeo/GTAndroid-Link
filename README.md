@@ -19,7 +19,7 @@ It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
 under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
 game files.
 
-## What's new in 1.1.5
+## What's new in 1.1.6
 
 - **A new look.** The app is drawn in the game's own language now: a plum
   gradient with the accent burning in at the top, glass cards with a hairline
@@ -56,11 +56,11 @@ game files.
   ZIPs, and Palm picks one of them by scoring filenames; the plugin also sat in
   an `asi/` folder, which Palm does not read as a plugin folder, so the install
   put the file somewhere the game never loads. The release now carries a single
-  `GTAndroidLink-1.1.5.zip` holding `GTAndroidLink.asi` at its root, which Palm
+  `GTAndroidLink-1.1.6.zip` holding `GTAndroidLink.asi` at its root, which Palm
   reads as a native mod and installs as one. Nothing else is published, so there
   is nothing to choose wrong.
 - **Versions agree.** `GTAndroidLink.manifest.ini` and the startup log line both
-  said 1.1.3 while everything else said 1.1.4. They say 1.1.5 with the rest.
+  said 1.1.3 while everything else said 1.1.4. They say 1.1.6 with the rest.
 
 ## What's new in 1.1.4
 
@@ -142,17 +142,17 @@ game files.
 
 ## Download
 
-The release carries one file. `GTAndroidLink-1.1.5.zip` holds
+The release carries one file. `GTAndroidLink-1.1.6.zip` holds
 `GTAndroidLink.asi` at its root and nothing else: a plugin at the root of an
 archive is what Palm reads as a native mod, so it installs and loads, and with a
 single asset there is nothing for Palm to pick between.
 
 | Package | What it is | GitHub release |
 |---|---|---|
-| `GTAndroidLink-1.1.5.zip` | **The plugin.** Palm installs it; unzip it into a mods folder by hand if you prefer. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5.zip) |
+| `GTAndroidLink-1.1.6.zip` | **The plugin.** Palm installs it; unzip it into a mods folder by hand if you prefer. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.6/GTAndroidLink-1.1.6.zip) |
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
-`GTAndroidLink-1.1.5-vicehook.zip` (the same plugin wrapped with `vicemod.json`
+`GTAndroidLink-1.1.6-vicehook.zip` (the same plugin wrapped with `vicemod.json`
 and `asi/` for ViceHook's own installer), `-manual.zip` (the plugin with its INI
 files and `install.bat`), `-phone-icon.zip` (the optional vicerpf tile texture)
 and `-source.zip`.
@@ -200,10 +200,10 @@ folder first. `GTAndroidLink.ini` keeps your changes; the new keys
 
 ViceHook's installer wants a package shaped the way ViceHook describes, which a
 release file holding one plugin cannot be. Build that package from source with
-`./tools/make-dist.sh` and install `dist/GTAndroidLink-1.1.5-vicehook.zip`:
+`./tools/make-dist.sh` and install `dist/GTAndroidLink-1.1.6-vicehook.zip`:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.5-vicehook.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.6-vicehook.zip
 ```
 
 That copies `GTAndroidLink.asi` into every mods folder the installer finds. The
@@ -211,7 +211,7 @@ plugin writes its own `GTAndroidLink.ini` beside itself.
 
 ### Palm and other mod managers
 
-Install `GTAndroidLink-1.1.5.zip`, from the release or from a local file; it is
+Install `GTAndroidLink-1.1.6.zip`, from the release or from a local file; it is
 the one file Palm is given. It is also what the repository source in Palm
 recommends, since it is the only asset in the release.
 
@@ -374,11 +374,11 @@ list and tile badge, but does not dismiss the Windows notification or change
 Phone Link's read state.
 
 To use the rounded GTAndroid Link tile artwork, install the separate
-`GTAndroidLink-1.1.5-phone-icon.zip` with vicerpf (and its mod loader). For
+`GTAndroidLink-1.1.6-phone-icon.zip` with vicerpf (and its mod loader). For
 example, from the folder containing the downloaded ZIP:
 
 ```bat
-vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.5-phone-icon.zip --mods "C:\path\to\your\mods"
+vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.6-phone-icon.zip --mods "C:\path\to\your\mods"
 ```
 
 Replace the game and mods paths with your own. Then set `icon=custom` in this
