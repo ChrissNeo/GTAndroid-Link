@@ -96,7 +96,6 @@ struct Cfg {
     bool badge = true;
     bool openPhone = true;
     int replyMode = 0;
-    bool openCenter = false;
     int source = 1;
     bool whatsapp = true, instagram = true, other = true;
 };
@@ -173,12 +172,22 @@ void openComposer() {
     g_ui.touch();
 }
 
+// The tile's red dot follows the unread count at once. Without this the dot
+// caught up on the next poll, so marking something read looked like nothing
+// had happened.
+void refreshBadge() {
+    const size_t unread = g_store.unread();
+    g_lastUnread = unread;
+    phoneAppBadge(appId(), g_cfg.badge && unread > 0 ? TRUE : FALSE);
+}
+
 void markSelectedRead() {
     const auto items = vs::visibleItems(g_store, g_ui.tab);
     if (items.empty()) return;
     if (g_ui.selected >= (int)items.size()) g_ui.selected = (int)items.size() - 1;
     if (g_ui.selected < 0) g_ui.selected = 0;
     const bool changed = g_store.markRead(items[(size_t)g_ui.selected].id);
+    if (changed) refreshBadge();
     g_ui.status = changed ? "Marked as read" : "Already read";
     g_ui.statusUntil = vs::nowSec() + 3;
     g_ui.touch();
@@ -265,7 +274,7 @@ void setReplyMode(int value) {
     if (value < 0 || value > 3) value = 0;
     g_cfg.replyMode = value;
     configSet("reply", "mode", std::to_string(value).c_str());
-    g_reply.configure(g_cfg.replyMode, g_cfg.openCenter);
+    g_reply.configure(g_cfg.replyMode);
     if (g_itemReply >= 0) menuItemSet(g_page, g_itemReply, value);
 }
 
@@ -278,6 +287,7 @@ void activateSetting(int row) {
         case 4: setReplyMode((g_cfg.replyMode + 1) % 4); break;
         case 5: {
             const bool changed = g_store.markAllRead();
+            if (changed) refreshBadge();
             g_ui.status = changed ? "All read" : "No unread notifications";
             g_ui.statusUntil = vs::nowSec() + 3;
             break;
@@ -543,6 +553,7 @@ void onPhoneCard(const char*, const char* json, void*) {
     for (const Card& card : g_cards) {
         if (card.id == g_cardOnPhone && card.notif.id != 0) {
             if (g_store.markRead(card.notif.id)) {
+                refreshBadge();
                 g_ui.status = "Marked as read";
                 g_ui.statusUntil = vs::nowSec() + 3;
             }
@@ -580,7 +591,6 @@ void loadConfig() {
     g_cfg.openPhone = configGetBool("general", "open_phone", TRUE) != FALSE;
     g_cfg.replyMode = configGetInt("reply", "mode", 0);
     if (g_cfg.replyMode < 0 || g_cfg.replyMode > 3) g_cfg.replyMode = 0;
-    g_cfg.openCenter = configGetBool("reply", "open_center", TRUE) != FALSE;
     g_cfg.source = configGetInt("filter", "source", 1);
     if (g_cfg.source < 0 || g_cfg.source > 2) g_cfg.source = 1;
     g_cfg.whatsapp = configGetBool("filter", "whatsapp", TRUE) != FALSE;
@@ -594,7 +604,7 @@ void loadConfig() {
     f.other = g_cfg.other;
     f.maxItems = g_cfg.maxItems;
     g_store.configure(f);
-    g_reply.configure(g_cfg.replyMode, g_cfg.openCenter);
+    g_reply.configure(g_cfg.replyMode);
 
     const uint64_t icon = iconSetting();
     if (icon != g_icon) {
@@ -614,6 +624,7 @@ void loadConfig() {
 
 void cbMarkRead(int, int, int, void*) {
     const bool changed = g_store.markAllRead();
+    if (changed) refreshBadge();
     g_ui.status = changed ? "All read" : "No unread notifications";
     g_ui.statusUntil = vs::nowSec() + 3;
     g_ui.touch();

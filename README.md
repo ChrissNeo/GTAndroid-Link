@@ -19,6 +19,32 @@ It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
 under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
 game files.
 
+## What's new in 1.1.5
+
+- **A new look.** The app is drawn in the game's own language now: a plum
+  gradient with the accent burning in at the top, glass cards with a hairline
+  edge, one hot-pink accent, tab pills, and a status pill measured around its
+  own text. Every label is measured before it is placed, so the header, the
+  timestamps, the unread dots and the status line can no longer land on top of
+  each other.
+- **Replies send.** Replying no longer presses keys on the keyboard. A
+  keystroke goes to whichever window Windows has in front, which while the game
+  runs is the game: the Enter meant for a Send button opened the game's phone
+  menu instead, and the reply never left. UI Automation now presses the
+  notification's own Send button, keeps trying while a toast animates in, and
+  falls back to the clipboard only when the app really has no reply box.
+- **Mark as read shows.** The state is drawn now (the card dims, the dot and the
+  accent stripe go) and the tile's red dot follows at once instead of on the
+  next poll.
+- **A package ViceHook and Palm accept.** The manager ZIP held `mod.json` and
+  `portwatch.json` beside `vicemod.json`, and a ViceHook package holds
+  `vicemod.json` plus its `asi/`, `scripts/<id>/` and `data/` folders and
+  nothing else. It now holds exactly `vicemod.json` and
+  `asi/GTAndroidLink.asi`, with no `./` entries, and the release build refuses
+  anything more.
+- **Versions agree.** `GTAndroidLink.manifest.ini` and the startup log line both
+  said 1.1.3 while everything else said 1.1.4. They say 1.1.5 with the rest.
+
 ## What's new in 1.1.4
 
 - **Windows notification schema.** The reader checks
@@ -99,24 +125,24 @@ game files.
 
 ## Download
 
-**`GTAndroidLink-1.1.4.zip` is the canonical mod-manager / ViceHook package.**
-It has `vicemod.json` and `mod.json` at the root, with
-`asi/GTAndroidLink.asi` inside. A byte-identical
-`GTAndroidLink-1.1.4-vodka.zip` alias is also published so Palm's GitHub
-release picker ranks this manager package ahead of the manual and optional
-phone-icon ZIPs.
+**`GTAndroidLink-1.1.5.zip` is the canonical mod-manager / ViceHook package.**
+It holds `vicemod.json` and `asi/GTAndroidLink.asi` and nothing else, which is
+the shape a ViceHook package has, so ViceHook's installer and Palm both read
+it. A byte-identical `GTAndroidLink-1.1.5-vodka.zip` alias is published beside
+it so Palm's release picker ranks this manager package ahead of the manual and
+optional phone-icon ZIPs.
 
 | Package | What it is | GitHub release |
 |---|---|---|
-| `GTAndroidLink-1.1.4.zip` | **Canonical mod-manager / ViceHook package.** | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4.zip) |
-| `GTAndroidLink-1.1.4-vodka.zip` | Byte-identical alias; Palm's GitHub-release source selects this one automatically. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4-vodka.zip) |
-| `GTAndroidLink-1.1.4-manual.zip` | Copy the plugin and its INI files into a mods folder yourself. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4-manual.zip) |
-| `GTAndroidLink-1.1.4-phone-icon.zip` | Optional rounded in-game tile icon for vicerpf. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4-phone-icon.zip) |
+| `GTAndroidLink-1.1.5.zip` | **Canonical mod-manager / ViceHook package.** | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5.zip) |
+| `GTAndroidLink-1.1.5-vodka.zip` | Byte-identical alias; Palm's GitHub-release source selects this one automatically. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5-vodka.zip) |
+| `GTAndroidLink-1.1.5-manual.zip` | Copy the plugin and its INI files into a mods folder yourself. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5-manual.zip) |
+| `GTAndroidLink-1.1.5-phone-icon.zip` | Optional rounded in-game tile icon for vicerpf. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5-phone-icon.zip) |
 
 Install the **standard mod-manager ZIP** with ViceHook's installer:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.4.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.5.zip
 ```
 
 The manual ZIP contains `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini`,
@@ -164,10 +190,10 @@ folder first. `GTAndroidLink.ini` keeps your changes; the new keys
 
 ### With ViceHook's installer
 
-The zip `GTAndroidLink-1.1.4.zip` is a ViceHook mod package. Put it in with:
+The zip `GTAndroidLink-1.1.5.zip` is a ViceHook mod package. Put it in with:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.4.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.5.zip
 ```
 
 That copies `GTAndroidLink.asi` into every mods folder the installer finds. The
@@ -176,8 +202,8 @@ plugin writes its own `GTAndroidLink.ini` beside itself.
 ### Palm and other mod managers
 
 For a GitHub repository source, Palm recommends the byte-identical
-`GTAndroidLink-1.1.4-vodka.zip` alias. When installing from a local file, use
-the canonical `GTAndroidLink-1.1.4.zip`. Do **not** use the `-manual.zip`
+`GTAndroidLink-1.1.5-vodka.zip` alias. When installing from a local file, use
+the canonical `GTAndroidLink-1.1.5.zip`. Do **not** use the `-manual.zip`
 for Palm; that archive is deliberately laid out for a person to copy files
 into a mods folder.
 
@@ -282,19 +308,24 @@ The mod uses **UI Automation** to find the notification's own Reply box, put the
 text in it and press its Send button. The search is scoped to the notification
 whose text matches, so nothing around it is touched:
 
-- On the toast: the box is filled and its Send pressed.
-- In the notification centre (when the toast is gone and `open_center=1`): the
-  notification's own **Reply** button is pressed first to open the box, then the
-  text is typed and sent. Without a Send button the box takes an Enter, as
-  typing in it by hand would.
-- If no reply box is found, the text goes to the clipboard and the status line
-  says so.
+- On the toast: the box is filled and its Send button pressed.
+- In the notification centre, when it is open: the notification's own
+  **Reply** button is pressed first to open the box, then the text goes in and
+  Send is pressed.
+- If no reply box and Send button can be found, the text goes to the clipboard
+  and the status line says so.
+
+The mod never presses a key on the keyboard to do this. Synthetic keystrokes go
+to whichever window is in front, which while the game runs is the game, so an
+Enter meant for Send would open the game's phone menu and the reply would never
+leave. Everything here is done through UI Automation on the notification's own
+controls.
 
 `reply.mode` in `GTAndroidLink.ini`:
 
 | Value | Meaning |
 |---|---|
-| `0` | Auto: the toast on screen, then the notification centre if `open_center=1`, then the clipboard |
+| `0` | Auto: the toast on screen, then the notification centre if it is open, then the clipboard |
 | `1` | Toast only |
 | `2` | Clipboard only |
 | `3` | Off |
@@ -327,7 +358,6 @@ and the ViceMenu page change the same switches):
 | filter | instagram | 1 | Show Instagram |
 | filter | other | 1 | Show everything else |
 | reply | mode | 0 | 0 auto, 1 toast, 2 clipboard, 3 off |
-| reply | open_center | 1 | Open the notification centre when no toast is on screen |
 | debug | dump | 0 | Log the database's columns and a few rows |
 
 The game reads the file again about a second after you save it. The read state
@@ -336,11 +366,11 @@ list and tile badge, but does not dismiss the Windows notification or change
 Phone Link's read state.
 
 To use the rounded GTAndroid Link tile artwork, install the separate
-`GTAndroidLink-1.1.4-phone-icon.zip` with vicerpf (and its mod loader). For
+`GTAndroidLink-1.1.5-phone-icon.zip` with vicerpf (and its mod loader). For
 example, from the folder containing the downloaded ZIP:
 
 ```bat
-vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.4-phone-icon.zip --mods "C:\path\to\your\mods"
+vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.5-phone-icon.zip --mods "C:\path\to\your\mods"
 ```
 
 Replace the game and mods paths with your own. Then set `icon=custom` in this
@@ -382,8 +412,9 @@ placeholder is the default.
 app's notification does not support direct reply. "Copied to the clipboard"
 means the text is ready to paste.
 
-**The notification centre flashes over the game.** That is `open_center=1`. Turn
-it off and use the clipboard fallback.
+**Nothing happens when a reply is sent.** The notification has to still be on
+screen, or the notification centre has to be open. When neither is there, the
+text is copied to the clipboard and the status line says so.
 
 ## How it works
 

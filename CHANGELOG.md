@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.1.5 - the look, replies that send, and a package Palm accepts
+
+- **The phone app's screen was redrawn.** A plum gradient with the accent
+  glowing in at the top, glass cards with a hairline edge, one hot-pink accent,
+  tab pills, and a status pill whose width is measured from its own label. Text
+  is measured with `getTextWidthFont` before it is placed, so the header's dot
+  and signal bars no longer sat on the status label, the unread dot no longer
+  sat on the timestamp, and the status line no longer sat on the composer.
+- **Reply no longer presses keys.** `answerInContainer` filled the notification's
+  Reply box and then sent `VK_RETURN` with `SendInput`, which goes to the window
+  in front - the game - so the reply never left and the key press landed on the
+  game instead. It now invokes the notification's own Send button through UI
+  Automation, retries while a toast animates in, and only falls back to the
+  clipboard when there is no Send button to press.
+- **The notification centre is never opened by force.** The Win+N and Esc
+  keystrokes are gone; the centre is searched only when the player already has
+  it open. The `reply.open_center` setting went with them, as it only existed to
+  switch that on.
+- **Mark as read is visible, and the badge is prompt.** A read notification
+  dims, loses its dot and its accent stripe. Marking one read, or marking all
+  read, refreshes the tile's red dot at once instead of on the next poll.
+- **The manager ZIP is a ViceHook package.** It held `mod.json` and
+  `portwatch.json` beside `vicemod.json`; ViceHook's package format allows
+  `vicemod.json` and its `asi/`, `scripts/<id>/` and `data/` folders and nothing
+  else. It now holds exactly `vicemod.json` and `asi/GTAndroidLink.asi`, with no
+  `./` entries, and `tools/make-dist.sh` fails the build if anything else
+  appears, if the plugin inside is not the one just built, or if the repository
+  metadata disagrees with the package.
+- **Every version says 1.1.5.** `GTAndroidLink.manifest.ini` said 1.1.3 and the
+  startup log line said 1.1.3 while `vicemod.json`, `mod.json` and
+  `portwatch.json` said 1.1.4.
+
 ## 1.1.4 - Palm packaging and notification database fixes
 
 - **Windows notification schema.** The reader checks
