@@ -21,6 +21,11 @@ game files.
 
 ## What's new in 1.1.4
 
+- **Windows notification type.** The database reader now checks
+  `Notification.Type` for toast records instead of treating
+  `NotificationHandler.HandlerType` as a toast flag. The latter identifies
+  the app handler class (such as desktop or immersive), so valid notifications
+  are no longer discarded because of their handler class.
 - **Palm release asset selection.** Palm ranks GitHub release assets by
   filename. With multiple ZIPs in one release, the generic manual and optional
   phone-icon archives could tie with the manager package and be recommended
