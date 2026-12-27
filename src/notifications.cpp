@@ -1,0 +1,592 @@
+#include "notifications.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+#include "main.h"
+#include "util.hpp"
+
+using namespace vs;
+
+// Windows ships SQLite as winsqlite3.dll. We load it by name so the plugin
+// has no bundled database engine.
+//
+// wpndatabase.db keeps a toast's text in Notification.Payload (the toast's XML)
+// and the app it belongs to in NotificationHandler (PrimaryId/SecondaryId,
+// HandlerType). Older readers look for Text1..N columns in Notification; those
+// are read too when a build has them.
+namespace {
+
+struct Sqlite {
+    HMODULE lib = nullptr;
+    int (*open_v2)(const char*, void**, int, const char*) = nullptr;
+    int (*close_v2)(void*) = nullptr;
+    int (*prepare_v2)(void*, const char*, int, void**, const char**) = nullptr;
+    int (*step)(void*) = nullptr;
+    int (*finalize)(void*) = nullptr;
+    int (*column_count)(void*) = nullptr;
+    const char* (*column_name)(void*, int) = nullptr;
+    const unsigned char* (*column_text)(void*, int) = nullptr;
+    const void* (*column_blob)(void*, int) = nullptr;
+    int (*column_bytes)(void*, int) = nullptr;
+    long long (*column_int64)(void*, int) = nullptr;
+    int (*column_type)(void*, int) = nullptr;
+    const char* (*errmsg)(void*) = nullptr;
+    int (*busy_timeout)(void*, int) = nullptr;
+};
+
+Sqlite g_sql;
+bool g_sqlTried = false;
+bool g_dumped = false;
+bool g_loggedPath = false;
+bool g_loggedSchema = false;
+
+constexpr int kSqliteOk = 0;
+constexpr int kSqliteRow = 100;
+constexpr int kSqliteDone = 101;
+constexpr int kSqliteOpenReadonly = 0x00000001;
+constexpr int kSqliteInteger = 1;
+constexpr int kSqliteFloat = 2;
+constexpr int kSqliteText = 3;
+constexpr int kSqliteBlob = 4;
+
+bool loadSqlite() {
+    if (g_sqlTried) return g_sql.lib != nullptr;
+    g_sqlTried = true;
+
+    HMODULE lib = LoadLibraryExW(L"winsqlite3.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
+    if (!lib) lib = LoadLibraryW(L"winsqlite3.dll");
+    if (!lib) lib = LoadLibraryW(L"sqlite3.dll");
+    if (!lib) return false;
+
+    g_sql.lib = lib;
+    g_sql.open_v2 = reinterpret_cast<int (*)(const char*, void**, int, const char*)>(
+        GetProcAddress(lib, "sqlite3_open_v2"));
+    g_sql.close_v2 = reinterpret_cast<int (*)(void*)>(GetProcAddress(lib, "sqlite3_close_v2"));
+    if (!g_sql.close_v2)
+        g_sql.close_v2 = reinterpret_cast<int (*)(void*)>(GetProcAddress(lib, "sqlite3_close"));
+    g_sql.prepare_v2 = reinterpret_cast<int (*)(void*, const char*, int, void**, const char**)>(
+        GetProcAddress(lib, "sqlite3_prepare_v2"));
+    g_sql.step = reinterpret_cast<int (*)(void*)>(GetProcAddress(lib, "sqlite3_step"));
+    g_sql.finalize = reinterpret_cast<int (*)(void*)>(GetProcAddress(lib, "sqlite3_finalize"));
+    g_sql.column_count = reinterpret_cast<int (*)(void*)>(GetProcAddress(lib, "sqlite3_column_count"));
+    g_sql.column_name =
+        reinterpret_cast<const char* (*)(void*, int)>(GetProcAddress(lib, "sqlite3_column_name"));
+    g_sql.column_text = reinterpret_cast<const unsigned char* (*)(void*, int)>(
+        GetProcAddress(lib, "sqlite3_column_text"));
+    g_sql.column_blob =
+        reinterpret_cast<const void* (*)(void*, int)>(GetProcAddress(lib, "sqlite3_column_blob"));
+    g_sql.column_bytes = reinterpret_cast<int (*)(void*, int)>(GetProcAddress(lib, "sqlite3_column_bytes"));
+    g_sql.column_int64 = reinterpret_cast<long long (*)(void*, int)>(
+        GetProcAddress(lib, "sqlite3_column_int64"));
+    g_sql.column_type = reinterpret_cast<int (*)(void*, int)>(GetProcAddress(lib, "sqlite3_column_type"));
+    g_sql.errmsg = reinterpret_cast<const char* (*)(void*)>(GetProcAddress(lib, "sqlite3_errmsg"));
+    g_sql.busy_timeout = reinterpret_cast<int (*)(void*, int)>(GetProcAddress(lib, "sqlite3_busy_timeout"));
+
+    return g_sql.open_v2 && g_sql.close_v2 && g_sql.prepare_v2 && g_sql.step && g_sql.finalize &&
+           g_sql.column_text && g_sql.column_int64 && g_sql.column_type;
+}
+
+std::string colText(void* st, int i) {
+    if (!g_sql.column_text) return std::string();
+    const unsigned char* p = g_sql.column_text(st, i);
+    return p ? std::string(reinterpret_cast<const char*>(p)) : std::string();
+}
+
+// A payload can be stored as text or as a blob of UTF-16 XML.
+std::string colAnyText(void* st, int i) {
+    const int t = g_sql.column_type ? g_sql.column_type(st, i) : kSqliteText;
+    if (t != kSqliteBlob || !g_sql.column_blob || !g_sql.column_bytes) return colText(st, i);
+    const void* p = g_sql.column_blob(st, i);
+    const int n = g_sql.column_bytes(st, i);
+    if (!p || n <= 0) return std::string();
+    const unsigned char* b = static_cast<const unsigned char*>(p);
+    bool utf16 = false;
+    if (n >= 4) {
+        int zeros = 0, marks = 0;
+        for (int k = 0; k + 1 < n; k += 2) {
+            if (b[k + 1] == 0) ++zeros;
+            if (b[k] == '<' || b[k] == '>' || b[k] == '/') ++marks;
+        }
+        utf16 = zeros * 2 > n / 2 && marks > 0;
+    }
+    if (utf16) {
+        std::wstring w((size_t)(n / 2), L'\0');
+        memcpy(w.data(), p, (size_t)(n / 2) * sizeof(wchar_t));
+        return wideToUtf8(w);
+    }
+    return std::string(static_cast<const char*>(p), (size_t)n);
+}
+
+struct Schema {
+    std::vector<std::string> names;
+    int rowid = -1, id = -1, handler = -1, primary = -1, secondary = -1;
+    int payload = -1, arrival = -1, time = -1;
+    std::vector<int> texts;
+
+    int find(const char* want) const {
+        std::string w = toLower(want);
+        for (size_t i = 0; i < names.size(); ++i)
+            if (names[i] == w) return (int)i;
+        return -1;
+    }
+};
+
+bool readSchema(void* st, Schema& out) {
+    const int n = g_sql.column_count(st);
+    if (n <= 0) return false;
+    for (int i = 0; i < n; ++i) {
+        const char* name = g_sql.column_name(st, i);
+        out.names.push_back(toLower(name ? name : ""));
+    }
+
+    out.rowid = out.find("n_rowid");
+    if (out.rowid < 0) out.rowid = out.find("__rowid__");
+    out.id = out.find("id");
+    if (out.id < 0) out.id = out.find("notificationid");
+    out.primary = out.find("h_primary");
+    if (out.primary < 0) out.primary = out.find("primaryid");
+    out.secondary = out.find("h_secondary");
+    if (out.secondary < 0) out.secondary = out.find("secondaryid");
+    out.handler = out.find("h_type");
+    if (out.handler < 0) out.handler = out.find("handlertype");
+    out.payload = out.find("payload");
+    out.arrival = out.find("arrivaltime");
+    if (out.arrival < 0) out.arrival = out.find("timecreated");
+    if (out.arrival < 0) out.arrival = out.find("created");
+    if (out.arrival < 0) out.arrival = out.find("timestamp");
+    if (out.arrival < 0) out.arrival = out.find("time");
+    for (int i = 1; i <= 12; ++i) {
+        char name[16];
+        snprintf(name, sizeof(name), "text%d", i);
+        int idx = out.find(name);
+        if (idx >= 0) out.texts.push_back(idx);
+    }
+    if (out.texts.empty()) {
+        for (const char* n : {"title", "body", "message"}) {
+            int idx = out.find(n);
+            if (idx >= 0) out.texts.push_back(idx);
+        }
+    }
+    return !out.names.empty();
+}
+
+int64_t normalizeTime(int64_t v) {
+    if (v <= 0) return 0;
+    if (v > 100000000000000000LL) return (v - 116444736000000000LL) / 10000000LL;  // FILETIME
+    if (v > 1000000000000LL) return v / 1000LL;                                    // milliseconds
+    if (v > 1000000LL) return v;                                                     // seconds
+    return 0;
+}
+
+std::string appName(const std::string& primary, const std::string& secondary, const std::string& text) {
+    std::string hay = toLower(primary + " " + secondary + " " + text);
+    if (hay.find("whatsapp") != std::string::npos) return "WhatsApp";
+    if (hay.find("instagram") != std::string::npos) return "Instagram";
+    if (hay.find("telegram") != std::string::npos) return "Telegram";
+    if (hay.find("yourphone") != std::string::npos || hay.find("crossdevice") != std::string::npos ||
+        hay.find("phonelink") != std::string::npos)
+        return "Phone Link";
+    // A desktop app's app id: keep the part before "!", without the package hash.
+    std::string p = primary;
+    size_t bang = p.find('!');
+    if (bang != std::string::npos) p = p.substr(0, bang);
+    size_t under = p.find("_8wekyb3d8bbwe");
+    if (under != std::string::npos) p = p.substr(0, under);
+    size_t dot = p.find('.');
+    if (dot != std::string::npos && p.size() - dot < 24) p = p.substr(dot + 1);
+    if (p.empty()) return "Notification";
+    return p;
+}
+
+std::wstring dbPath() {
+    return localAppData() + L"\\Microsoft\\Windows\\Notifications\\wpndatabase.db";
+}
+
+bool looksLikePhoneLink(const std::string& primary, const std::string& secondary) {
+    const std::string hay = toLower(primary + " " + secondary);
+    return hay.find("yourphone") != std::string::npos || hay.find("crossdevice") != std::string::npos ||
+           hay.find("phonelink") != std::string::npos || hay.find("phonenumber") != std::string::npos;
+}
+
+void* prepareAny(void* db, const char* const* queries, int count, std::string& used) {
+    for (int i = 0; i < count; ++i) {
+        void* st = nullptr;
+        if (g_sql.prepare_v2(db, queries[i], -1, &st, nullptr) == kSqliteOk && st) {
+            used = queries[i];
+            return st;
+        }
+        if (st) g_sql.finalize(st);
+    }
+    return nullptr;
+}
+
+}  // namespace
+
+namespace vs {
+
+void Store::configure(const FilterCfg& cfg) {
+    std::lock_guard<std::mutex> lock(m_);
+    cfg_ = cfg;
+}
+
+std::vector<Notif> Store::snapshot() const {
+    std::lock_guard<std::mutex> lock(m_);
+    return items_;
+}
+
+size_t Store::unread() const {
+    std::lock_guard<std::mutex> lock(m_);
+    size_t n = 0;
+    for (const auto& i : items_)
+        if (i.unread) ++n;
+    return n;
+}
+
+void Store::markAllRead() {
+    std::lock_guard<std::mutex> lock(m_);
+    bool changed = false;
+    for (auto& i : items_) {
+        if (i.unread) {
+            i.unread = false;
+            changed = true;
+        }
+    }
+    if (changed) ++version_;
+}
+
+void Store::markRead(int64_t id) {
+    std::lock_guard<std::mutex> lock(m_);
+    for (auto& i : items_) {
+        if (i.id == id && i.unread) {
+            i.unread = false;
+            ++version_;
+            break;
+        }
+    }
+}
+
+void Store::markReplied(int64_t id) {
+    std::lock_guard<std::mutex> lock(m_);
+    for (auto& i : items_) {
+        if (i.id == id) {
+            if (!i.replied || i.unread) ++version_;
+            i.replied = true;
+            i.unread = false;  // an answered notification counts as read
+            break;
+        }
+    }
+}
+
+void Store::addTest() {
+    Notif n;
+    n.id = -(int64_t)nowMs();
+    n.app = "Test";
+    n.title = "GTAndroid Link";
+    n.body = "This is how a notification looks in the phone.";
+    n.created = nowSec();
+    n.seen = n.created;
+    n.unread = true;
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        items_.insert(items_.begin(), n);
+        ++version_;
+    }
+}
+
+std::vector<Notif> Store::takePopups() {
+    std::lock_guard<std::mutex> lock(m_);
+    std::vector<Notif> out;
+    out.swap(popups_);
+    return out;
+}
+
+uint64_t Store::version() const {
+    std::lock_guard<std::mutex> lock(m_);
+    return version_;
+}
+
+std::string Store::lastError() const {
+    std::lock_guard<std::mutex> lock(m_);
+    return error_;
+}
+
+LinkStatus Store::status() const {
+    std::lock_guard<std::mutex> lock(m_);
+    if (!dbOk_)
+        return {LinkState::NoWindows,
+                error_.empty() ? "The Windows notification database could not be read" : error_};
+    if (!phoneLinkProcess_)
+        return {LinkState::NoWindows, "Phone Link is not running on Windows (PhoneExperienceHost.exe)"};
+    if (!phoneLinkHandler_ && !phoneLinkSeen_)
+        return {LinkState::NoPhone,
+                "Phone Link is running, but no Android phone is linked to it (no Phone Link handler was found)"};
+    if (!phoneLinkSeen_)
+        return {LinkState::Connected, "Connected - waiting for the first notification from the phone"};
+    return {LinkState::Connected, "Connected"};
+}
+
+void Store::setError(const std::string& error) {
+    std::lock_guard<std::mutex> lock(m_);
+    error_ = error;
+    dbOk_ = false;
+    const int64_t now = nowMs();
+    if (error != lastError_ || now - lastErrorLog_ > 60000) {
+        lastError_ = error;
+        lastErrorLog_ = now;
+        vlog("error: " + error);
+    }
+}
+
+bool Store::poll() {
+    if (!loadSqlite()) {
+        setError("winsqlite3.dll was not found");
+        return false;
+    }
+
+    FilterCfg cfg;
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        cfg = cfg_;
+    }
+
+    const std::wstring live = dbPath();
+    std::wstring use = live;
+    const std::wstring dir = tempDir() + L"GTAndroidLink";
+    CreateDirectoryW(dir.c_str(), nullptr);
+    const std::wstring tmp = dir + L"\\wpndatabase.db";
+    const bool copied = copyDatabase(live, tmp);
+    if (copied) use = tmp;
+
+    void* db = nullptr;
+    const std::string path = wideToUtf8(use);
+    int rc = g_sql.open_v2(path.c_str(), &db, kSqliteOpenReadonly, nullptr);
+    if (rc != kSqliteOk && copied) {
+        // A read-only connection can't always use a WAL copy; our copy is ours to open.
+        if (db) {
+            g_sql.close_v2(db);
+            db = nullptr;
+        }
+        rc = g_sql.open_v2(path.c_str(), &db, 0, nullptr);
+    }
+    if (rc != kSqliteOk || !db) {
+        std::string why = db && g_sql.errmsg ? g_sql.errmsg(db) : std::string();
+        if (db) g_sql.close_v2(db);
+        setError("can't open " + path + (why.empty() ? "" : ": " + why));
+        return false;
+    }
+    if (g_sql.busy_timeout) g_sql.busy_timeout(db, 250);
+    if (!g_loggedPath) {
+        g_loggedPath = true;
+        vlog("reading " + std::string(copied ? "a copy of " : "") + path);
+    }
+
+    // The toast text is in Notification.Payload; the app id and the handler
+    // type are in NotificationHandler. Some builds name the columns differently,
+    // so the query is tried in the shapes the Windows versions use.
+    static const char* const kQueries[] = {
+        "SELECT n.rowid AS n_rowid, n.*, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
+        "h.HandlerType AS h_type "
+        "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "ORDER BY n.rowid DESC LIMIT 200",
+        "SELECT n.rowid AS n_rowid, n.*, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
+        "h.Type AS h_type "
+        "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "ORDER BY n.rowid DESC LIMIT 200",
+        "SELECT rowid AS __rowid__, * FROM Notification ORDER BY rowid DESC LIMIT 200",
+        "SELECT * FROM Notification ORDER BY Id DESC LIMIT 200",
+        "SELECT * FROM Notification LIMIT 200",
+    };
+    std::string usedQuery;
+    void* st = prepareAny(db, kQueries, (int)(sizeof(kQueries) / sizeof(kQueries[0])), usedQuery);
+    if (!st) {
+        std::string why = g_sql.errmsg ? g_sql.errmsg(db) : std::string();
+        std::string tables;
+        void* tst = nullptr;
+        if (g_sql.prepare_v2(db, "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name", -1,
+                             &tst, nullptr) == kSqliteOk) {
+            while (g_sql.step(tst) == kSqliteRow) {
+                if (!tables.empty()) tables += ", ";
+                tables += colText(tst, 0);
+            }
+            g_sql.finalize(tst);
+        }
+        g_sql.close_v2(db);
+        setError("can't query notifications: " + (why.empty() ? "unknown error" : why) +
+                 (tables.empty() ? "" : " (tables: " + tables + ")"));
+        return false;
+    }
+
+    Schema schema;
+    if (!readSchema(st, schema)) {
+        g_sql.finalize(st);
+        g_sql.close_v2(db);
+        setError("the Notification table has no columns");
+        return false;
+    }
+
+    if (!g_loggedSchema) {
+        g_loggedSchema = true;
+        std::string cols;
+        for (const auto& n : schema.names) {
+            if (!cols.empty()) cols += ",";
+            cols += n;
+        }
+        vlog("schema: " + cols);
+    }
+
+    const bool dump = configGetInt("debug", "dump", 0) != 0 && !g_dumped;
+    int rawLogged = 0;
+
+    std::vector<Notif> found;
+    while (g_sql.step(st) == kSqliteRow) {
+        const int64_t rowid = schema.rowid >= 0 ? g_sql.column_int64(st, schema.rowid) : 0;
+        int64_t id = rowid;
+        if (schema.id >= 0) {
+            int64_t v = g_sql.column_int64(st, schema.id);
+            if (v > 0) id = v;
+        }
+
+        const std::string handler = schema.handler >= 0 ? trim(colText(st, schema.handler)) : "";
+        const std::string primary = schema.primary >= 0 ? trim(colText(st, schema.primary)) : "";
+        const std::string secondary = schema.secondary >= 0 ? trim(colText(st, schema.secondary)) : "";
+        const std::string payload = schema.payload >= 0 ? colAnyText(st, schema.payload) : "";
+
+        std::vector<std::string> lines = xmlTexts(payload);
+        if (lines.empty()) {
+            for (int idx : schema.texts) {
+                std::string t = trim(colText(st, idx));
+                if (!t.empty()) lines.push_back(t);
+            }
+        }
+
+        if (dump && rawLogged < 5) {
+            ++rawLogged;
+            vlogf("row id=%lld handler=%s primary=%s payload=%s", (long long)id, handler.c_str(),
+                  primary.c_str(), utf8Prefix(payload, 160).c_str());
+        }
+
+        // Only toasts carry a message; tiles and badges have none.
+        if (!handler.empty() && !containsI(handler, "toast")) continue;
+        if (lines.empty()) continue;
+
+        const bool phoneLink = looksLikePhoneLink(primary, secondary) ||
+                               containsI(payload, "yourphone") || containsI(payload, "crossdevice");
+        if (phoneLink) phoneLinkSeen_ = true;
+
+        const bool namedApp = containsI(payload, "whatsapp") || containsI(payload, "instagram");
+        if (cfg.source == 0 && !phoneLink) continue;
+        if (cfg.source == 1 && !phoneLink && !namedApp) continue;
+
+        const std::string app = appName(primary, secondary, payload);
+        if (app == "WhatsApp" && !cfg.whatsapp) continue;
+        if (app == "Instagram" && !cfg.instagram) continue;
+        if (app != "WhatsApp" && app != "Instagram" && !cfg.other) continue;
+
+        Notif n;
+        n.id = id;
+        n.app = app;
+        n.source = primary;
+        n.created = schema.arrival >= 0 ? normalizeTime(g_sql.column_int64(st, schema.arrival)) : 0;
+
+        // Phone Link toasts carry the phone app's name as the first line
+        // ("WhatsApp", "Messages", ...), then the sender, then the message.
+        // Keep the phone app as the category and the next line as the sender.
+        size_t firstLine = 0;
+        if (phoneLink && lines.size() >= 2) firstLine = 1;
+
+        std::string first = lines[firstLine];
+        std::string rest;
+        for (size_t i = firstLine + 1; i < lines.size(); ++i) {
+            if (!rest.empty()) rest += ' ';
+            rest += lines[i];
+        }
+        const bool firstIsCategory =
+            !firstLine && lines.size() >= 2 && (containsI(first, app) || containsI(app, first));
+        if (firstIsCategory) {
+            n.title = lines[1];
+            for (size_t i = 2; i < lines.size(); ++i) {
+                if (!n.body.empty()) n.body += ' ';
+                n.body += lines[i];
+            }
+        } else {
+            n.title = first;
+            n.body = rest;
+        }
+        n.title = singleLine(n.title);
+        n.body = singleLine(n.body);
+        found.push_back(n);
+    }
+    g_sql.finalize(st);
+
+    // Phone Link's own handler in the database proves the phone is linked, even
+    // before the first notification arrives.
+    if (!phoneLinkHandler_) {
+        void* hst = nullptr;
+        if (g_sql.prepare_v2(db, "SELECT * FROM NotificationHandler LIMIT 200", -1, &hst, nullptr) ==
+            kSqliteOk) {
+            const int cols = g_sql.column_count(hst);
+            while (g_sql.step(hst) == kSqliteRow && !phoneLinkHandler_) {
+                for (int i = 0; i < cols; ++i) {
+                    const std::string v = colAnyText(hst, i);
+                    if (containsI(v, "yourphone") || containsI(v, "crossdevice") ||
+                        containsI(v, "phonelink") || containsI(v, "phonenumber")) {
+                        phoneLinkHandler_ = true;
+                        break;
+                    }
+                }
+            }
+            g_sql.finalize(hst);
+        }
+    }
+
+    g_sql.close_v2(db);
+    if (dump) g_dumped = true;
+
+    phoneLinkProcess_ = phoneLinkRunning();
+
+    // Merge into the store.
+    std::vector<Notif> added;
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        for (auto& n : found) {
+            if (!seen_.insert(n.id).second) continue;
+            n.seen = nowSec();
+            n.unread = !first_;
+            items_.push_back(n);
+            if (!first_) added.push_back(n);
+        }
+
+        if (!added.empty()) {
+            std::stable_sort(items_.begin(), items_.end(),
+                             [](const Notif& a, const Notif& b) { return a.id > b.id; });
+            for (const auto& n : added) popups_.push_back(n);
+        }
+
+        if ((int)items_.size() > cfg.maxItems && cfg.maxItems > 0) {
+            const size_t keep = (size_t)cfg.maxItems;
+            items_.erase(items_.begin() + (std::min)(keep, items_.size()), items_.end());
+        }
+
+        if (seen_.size() > 4000) {
+            std::unordered_set<int64_t> keep;
+            for (const auto& n : items_) keep.insert(n.id);
+            seen_.swap(keep);
+        }
+    }
+
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        first_ = false;
+        ready_ = true;
+        dbOk_ = true;
+        error_.clear();
+        if (!added.empty()) ++version_;
+    }
+    return !added.empty();
+}
+
+}  // namespace vs
