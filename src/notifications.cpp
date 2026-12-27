@@ -14,10 +14,10 @@ using namespace vs;
 // Windows ships SQLite as winsqlite3.dll. We load it by name so the plugin
 // has no bundled database engine.
 //
-// wpndatabase.db keeps a toast's text in Notification.Payload (the toast's XML)
-// and the app it belongs to in NotificationHandler (PrimaryId/SecondaryId,
-// HandlerType). Older readers look for Text1..N columns in Notification; those
-// are read too when a build has them.
+// wpndatabase.db keeps a toast's text and kind in Notification (Payload/Type),
+// and its app identity/class in NotificationHandler (PrimaryId/HandlerType).
+// SecondaryId is optional across Windows database schemas. Older readers look
+// for Text1..N columns in Notification; those are read too when present.
 namespace {
 
 struct Sqlite {
@@ -123,7 +123,7 @@ std::string colAnyText(void* st, int i) {
 
 struct Schema {
     std::vector<std::string> names;
-    int rowid = -1, id = -1, handler = -1, primary = -1, secondary = -1;
+    int rowid = -1, id = -1, handler = -1, notificationType = -1, primary = -1, secondary = -1;
     int payload = -1, arrival = -1, time = -1;
     std::vector<int> texts;
 
@@ -153,6 +153,10 @@ bool readSchema(void* st, Schema& out) {
     if (out.secondary < 0) out.secondary = out.find("secondaryid");
     out.handler = out.find("h_type");
     if (out.handler < 0) out.handler = out.find("handlertype");
+    // HandlerType describes the owning app (for example app:desktop or
+    // app:immersive). The toast/tile/badge kind is Notification.Type.
+    out.notificationType = out.find("n_type");
+    if (out.notificationType < 0) out.notificationType = out.find("type");
     out.payload = out.find("payload");
     out.arrival = out.find("arrivaltime");
     if (out.arrival < 0) out.arrival = out.find("timecreated");
@@ -407,11 +411,20 @@ bool Store::poll() {
     // type are in NotificationHandler. Some builds name the columns differently,
     // so the query is tried in the shapes the Windows versions use.
     static const char* const kQueries[] = {
-        "SELECT n.rowid AS n_rowid, n.*, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
+        // Some Windows schemas have a SecondaryId; the common schema does not.
+        "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
         "h.HandlerType AS h_type "
         "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
         "ORDER BY n.rowid DESC LIMIT 200",
-        "SELECT n.rowid AS n_rowid, n.*, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
+        "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, "
+        "h.HandlerType AS h_type "
+        "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "ORDER BY n.rowid DESC LIMIT 200",
+        "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
+        "h.Type AS h_type "
+        "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "ORDER BY n.rowid DESC LIMIT 200",
+        "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, "
         "h.Type AS h_type "
         "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
         "ORDER BY n.rowid DESC LIMIT 200",
@@ -469,7 +482,9 @@ bool Store::poll() {
             if (v > 0) id = v;
         }
 
-        const std::string handler = schema.handler >= 0 ? trim(colText(st, schema.handler)) : "";
+        const std::string handlerType = schema.handler >= 0 ? trim(colText(st, schema.handler)) : "";
+        const std::string notificationType =
+            schema.notificationType >= 0 ? trim(colText(st, schema.notificationType)) : "";
         const std::string primary = schema.primary >= 0 ? trim(colText(st, schema.primary)) : "";
         const std::string secondary = schema.secondary >= 0 ? trim(colText(st, schema.secondary)) : "";
         const std::string payload = schema.payload >= 0 ? colAnyText(st, schema.payload) : "";
@@ -484,12 +499,15 @@ bool Store::poll() {
 
         if (dump && rawLogged < 5) {
             ++rawLogged;
-            vlogf("row id=%lld handler=%s primary=%s payload=%s", (long long)id, handler.c_str(),
-                  primary.c_str(), utf8Prefix(payload, 160).c_str());
+            vlogf("row id=%lld type=%s handlerType=%s primary=%s payload=%s", (long long)id,
+                  notificationType.c_str(), handlerType.c_str(), primary.c_str(),
+                  utf8Prefix(payload, 160).c_str());
         }
 
-        // Only toasts carry a message; tiles and badges have none.
-        if (!handler.empty() && !containsI(handler, "toast")) continue;
+        // HandlerType identifies the source app class, not the notification
+        // kind. For example, desktop apps use "app:desktop" for their toasts.
+        // Notification.Type is the field that distinguishes toast/tile/badge.
+        if (!notificationType.empty() && !containsI(notificationType, "toast")) continue;
         if (lines.empty()) continue;
 
         const bool phoneLink = looksLikePhoneLink(primary, secondary) ||

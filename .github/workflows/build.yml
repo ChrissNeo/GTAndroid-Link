@@ -1,6 +1,6 @@
 # GTAndroid Link CI. Every push to main:
 #   1. cross-compiles GTAndroidLink.asi with Zig (no Visual Studio needed),
-#   2. packages the four release zips with tools/make-dist.sh,
+#   2. packages the five release zips with tools/make-dist.sh,
 #   3. uploads them as build artifacts (kept for 90 days), and
 #   4. when the version in vicemod.json has no release yet, publishes the
 #      zips to a GitHub release cut at exactly the commit that was built.
@@ -70,6 +70,7 @@ jobs:
             --title "GTAndroid Link $tag" \
             --notes-file release-notes.md \
             "dist/GTAndroidLink-$version.zip" \
+            "dist/GTAndroidLink-$version-vodka.zip" \
             "dist/GTAndroidLink-$version-manual.zip" \
             "dist/GTAndroidLink-$version-phone-icon.zip" \
             "dist/GTAndroidLink-$version-source.zip"

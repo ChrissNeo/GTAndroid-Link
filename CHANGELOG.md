@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.1.4 - Palm packaging and notification database fixes
+
+- **Windows notification schema.** The reader checks
+  `Notification.Type` for toast records rather than treating
+  `NotificationHandler.HandlerType` (for example `app:desktop` or
+  `app:immersive`) as a toast flag. Its database join also supports the common
+  Windows schema, where `NotificationHandler.SecondaryId` is absent.
+- Added a byte-identical `GTAndroidLink-1.1.4-vodka.zip` alias for the
+  manager package. Palm ranks GitHub release assets by filename; without a
+  runner-specific name, its recommendation can point at the manual or
+  optional phone-icon ZIP instead of the manager package.
+- Kept `GTAndroidLink-1.1.4.zip` as the canonical mod-manager / ViceHook
+  package. The alias exists only to make Palm's automatic GitHub-release
+  selection deterministic.
+- Added packaging checks for the manager manifest, release metadata,
+  optional phone-icon payload and byte-for-byte identity of the Palm alias.
+
 ## 1.1.3 - the phone-screen and settings fixes
 
 - Fixed the notification-card handoff. The plugin no longer calls

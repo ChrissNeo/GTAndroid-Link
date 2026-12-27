@@ -19,6 +19,20 @@ It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
 under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
 game files.
 
+## What's new in 1.1.4
+
+- **Windows notification schema.** The reader checks
+  `Notification.Type` for toast records rather than treating
+  `NotificationHandler.HandlerType` (for example `app:desktop` or
+  `app:immersive`) as a toast flag. Its database join also supports the common
+  Windows schema, where `NotificationHandler.SecondaryId` is absent.
+- **Palm release asset selection.** Palm ranks GitHub release assets by
+  filename. With multiple ZIPs in one release, the generic manual and optional
+  phone-icon archives could tie with the manager package and be recommended
+  first. The build now adds a byte-identical `-vodka.zip` alias so Palm
+  consistently picks the manager package. The canonical ZIP name and the
+  separate manual and phone-icon downloads remain unchanged.
+
 ## What's new in 1.1.3
 
 - **Notification-card handoff.** The app no longer clears its own phone layer
@@ -85,20 +99,24 @@ game files.
 
 ## Download
 
-**Use `GTAndroidLink-1.1.3.zip` for Palm, PortWatch and the ViceHook mod
-installer.** It is the mod-manager package: `vicemod.json` at the root and
-`asi/GTAndroidLink.asi` inside it.
+**`GTAndroidLink-1.1.4.zip` is the canonical mod-manager / ViceHook package.**
+It has `vicemod.json` and `mod.json` at the root, with
+`asi/GTAndroidLink.asi` inside. A byte-identical
+`GTAndroidLink-1.1.4-vodka.zip` alias is also published so Palm's GitHub
+release picker ranks this manager package ahead of the manual and optional
+phone-icon ZIPs.
 
 | Package | What it is | GitHub release |
 |---|---|---|
-| `GTAndroidLink-1.1.3.zip` | **Mod-manager / ViceHook package. Use this for Palm.** | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.3/GTAndroidLink-1.1.3.zip) |
-| `GTAndroidLink-1.1.3-manual.zip` | Copy the plugin and its INI files into a mods folder yourself. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.3/GTAndroidLink-1.1.3-manual.zip) |
-| `GTAndroidLink-1.1.3-phone-icon.zip` | Optional rounded in-game tile icon for vicerpf. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.3/GTAndroidLink-1.1.3-phone-icon.zip) |
+| `GTAndroidLink-1.1.4.zip` | **Canonical mod-manager / ViceHook package.** | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4.zip) |
+| `GTAndroidLink-1.1.4-vodka.zip` | Byte-identical alias; Palm's GitHub-release source selects this one automatically. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4-vodka.zip) |
+| `GTAndroidLink-1.1.4-manual.zip` | Copy the plugin and its INI files into a mods folder yourself. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4-manual.zip) |
+| `GTAndroidLink-1.1.4-phone-icon.zip` | Optional rounded in-game tile icon for vicerpf. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.4/GTAndroidLink-1.1.4-phone-icon.zip) |
 
 Install the **standard mod-manager ZIP** with ViceHook's installer:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.3.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.4.zip
 ```
 
 The manual ZIP contains `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini`,
@@ -146,10 +164,10 @@ folder first. `GTAndroidLink.ini` keeps your changes; the new keys
 
 ### With ViceHook's installer
 
-The zip `GTAndroidLink-1.1.3.zip` is a ViceHook mod package. Put it in with:
+The zip `GTAndroidLink-1.1.4.zip` is a ViceHook mod package. Put it in with:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.3.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.4.zip
 ```
 
 That copies `GTAndroidLink.asi` into every mods folder the installer finds. The
@@ -157,9 +175,11 @@ plugin writes its own `GTAndroidLink.ini` beside itself.
 
 ### Palm and other mod managers
 
-Use `GTAndroidLink-1.1.3.zip`, the standard mod-manager package. Do **not**
-use the `-manual.zip` for Palm; that archive is deliberately laid out for a
-person to copy files into a mods folder.
+For a GitHub repository source, Palm recommends the byte-identical
+`GTAndroidLink-1.1.4-vodka.zip` alias. When installing from a local file, use
+the canonical `GTAndroidLink-1.1.4.zip`. Do **not** use the `-manual.zip`
+for Palm; that archive is deliberately laid out for a person to copy files
+into a mods folder.
 
 See [Listing it in Palm's PortWatch source](#listing-it-in-palms-portwatch-source)
 for the actual submission route. Palm reads the central published catalogue,
@@ -316,11 +336,11 @@ list and tile badge, but does not dismiss the Windows notification or change
 Phone Link's read state.
 
 To use the rounded GTAndroid Link tile artwork, install the separate
-`GTAndroidLink-1.1.3-phone-icon.zip` with vicerpf (and its mod loader). For
+`GTAndroidLink-1.1.4-phone-icon.zip` with vicerpf (and its mod loader). For
 example, from the folder containing the downloaded ZIP:
 
 ```bat
-vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.3-phone-icon.zip --mods "C:\path\to\your\mods"
+vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.4-phone-icon.zip --mods "C:\path\to\your\mods"
 ```
 
 Replace the game and mods paths with your own. Then set `icon=custom` in this
@@ -416,7 +436,8 @@ needed.
   through **v1.1.2**, including the initial GTAndroid Link release.
 - **OpenAI ChatGPT** - the **v1.1.3 maintenance patch**: notification-card
   handoff, mark-as-read behavior, settings and mouse input, refresh threading,
-  packaging/metadata and documentation.
+  packaging/metadata and documentation; and the **v1.1.4 Palm asset-selection
+  and Windows notification-database fixes**.
 
 ## License
 
