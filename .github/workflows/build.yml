@@ -29,8 +29,8 @@ jobs:
       - name: Install Zig 0.17.1
         run: python3 -m pip install --break-system-packages --quiet ziglang==0.17.1
 
-      - name: Install SVG rasterizer
-        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
+      - name: Install Pillow for the icons
+        run: python3 -m pip install --break-system-packages --quiet pillow
 
       - name: Fetch the ViceHook SDK
         run: ./tools/get-sdk.sh

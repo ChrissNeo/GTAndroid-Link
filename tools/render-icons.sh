@@ -4,6 +4,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if ! python3 -c 'import PIL' 2>/dev/null; then
+  if [ -f assets/GTAndroidLink-icon.png ] && [ -f phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png ]; then
+    echo "Pillow is missing; keeping the icons already in the tree"
+    exit 0
+  fi
+  echo "Pillow is needed to cut the icons from assets/GTAndroidLink-art.png" >&2
+  exit 1
+fi
+
 python3 - <<'PY'
 from PIL import Image, ImageDraw
 
