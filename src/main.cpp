@@ -461,6 +461,11 @@ void handleKey(int key) {
     }
 
     if (key == VK_ESCAPE) {
+        if (g_ui.detail) {
+            g_ui.detail = false;  // back to the list
+            g_ui.touch();
+            return;
+        }
         g_selected = false;
         g_ui.touch();
         return;
@@ -473,6 +478,21 @@ void handleKey(int key) {
     }
     if (key == 'M' || key == 'm') {
         markSelectedRead();
+        return;
+    }
+    if (g_ui.detail && (key == VK_UP || key == VK_DOWN || key == VK_PRIOR || key == VK_NEXT)) {
+        const std::vector<vs::Notif> shown = vs::visibleItems(g_store, g_ui.tab);
+        int total = 0;
+        if (!shown.empty()) {
+            const int at = (std::min)(g_ui.selected, (int)shown.size() - 1);
+            total = vs::detailLineCount(shown[(size_t)at]);
+        }
+        const int step = (key == VK_PRIOR) ? -8 : (key == VK_NEXT) ? 8 : (key == VK_UP ? -1 : 1);
+        g_ui.detailScroll += step;
+        if (g_ui.detailScroll < 0) g_ui.detailScroll = 0;
+        const int most = (std::max)(0, total - 11);
+        if (g_ui.detailScroll > most) g_ui.detailScroll = most;
+        g_ui.touch();
         return;
     }
     if (key == VK_UP || key == VK_DOWN || key == VK_HOME || key == VK_END) {
@@ -501,7 +521,16 @@ void handleKey(int key) {
         g_ui.touch();
         return;
     }
-    if (key == VK_RETURN) openComposer();
+    if (key == VK_RETURN) {
+        if (!g_ui.detail && !g_ui.settings && !g_ui.composer) {
+            // Open the notification as a thread, so a long message can be read.
+            g_ui.detail = true;
+            g_ui.detailScroll = 0;
+            g_ui.touch();
+            return;
+        }
+        openComposer();
+    }
 }
 
 void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
@@ -752,7 +781,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.2.0 starting");
+    vlog("GTAndroid Link 1.2.1 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);

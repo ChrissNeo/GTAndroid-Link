@@ -382,12 +382,35 @@ void vlogf(const char* fmt, ...) {
     vlog(buf);
 }
 
+namespace {
+
+// The game reports text narrower than it draws it, and by more than a few
+// percent on some fonts. A width used for layout is therefore the larger of
+// what it reports and an estimate from the number of characters, so text is
+// spaced and cut for the wider of the two: at worst a character is lost, where
+// trusting the report alone ran the text off the screen.
+float estimateWidth(const std::string& s, float size) {
+    size_t chars = 0;
+    for (unsigned char c : s) {
+        if ((c & 0xC0) != 0x80) ++chars;
+    }
+    return (float)chars * size * 0.62f;
+}
+
+float measuredWidth(const std::string& s, float size, int font) {
+    const float w =
+        font == 0 ? getTextWidth(s.c_str(), size) : getTextWidthFont(s.c_str(), size, font);
+    return (std::max)(w, estimateWidth(s, size));
+}
+
+}  // namespace
+
 std::string truncateToWidth(const std::string& s, float maxWidth, float size, int font) {
     if (s.empty() || maxWidth <= 0.0f) return s;
-    float w = font == 0 ? getTextWidth(s.c_str(), size) : getTextWidthFont(s.c_str(), size, font);
+    float w = measuredWidth(s, size, font);
     if (w <= maxWidth) return s;
     const std::string ell = "\xE2\x80\xA6";  // ...
-    float ellW = font == 0 ? getTextWidth(ell.c_str(), size) : getTextWidthFont(ell.c_str(), size, font);
+    float ellW = measuredWidth(ell, size, font);
     float limit = maxWidth - ellW;
     if (limit <= 0.0f) return ell;
     std::string out;
@@ -397,7 +420,7 @@ std::string truncateToWidth(const std::string& s, float maxWidth, float size, in
         size_t j = i + 1;
         while (j < s.size() && (s[j] & 0xC0) == 0x80) ++j;
         std::string piece = s.substr(i, j - i);
-        float pw = font == 0 ? getTextWidth(piece.c_str(), size) : getTextWidthFont(piece.c_str(), size, font);
+        float pw = measuredWidth(piece, size, font);
         if (cur + pw > limit) break;
         out += piece;
         cur += pw;

@@ -21,6 +21,19 @@ It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
 under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
 game files.
 
+## What's new in 1.2.1
+
+- **Text stays on the screen.** The game reports text narrower than it draws it,
+  so the last version's margin was not enough and the phone cut the ends off
+  titles, values and the hint line. Layout widths are now the larger of the
+  reported width and a per-character estimate.
+- **The header has columns** instead of placing the status after the state
+  label was measured, which is what put "Connected" on top of "all caught up".
+- **A notification opens as a thread.** Enter shows the whole message in a
+  bubble, the way the game's own messages app does, with Up and Down to scroll a
+  long one, Enter to reply and Esc to go back. Rows carry a round app badge and
+  two lines of the message.
+
 ## What's new in 1.2.0
 
 - **Dismissing a notification on the phone clears it in game.** The list used to

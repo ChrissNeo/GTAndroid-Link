@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.2.1 - text that stays inside the screen, and a message you can open
+
+- **Nothing runs off the right edge any more, and this is the real cause.** The
+  game reports text narrower than it draws it, and by more than the eight
+  percent margin the last version added. Header labels, card titles and the hint
+  line were therefore laid out for a width they did not use, and the phone cut
+  the end off. A width used for layout is now the larger of the reported one and
+  an estimate from the number of characters, so text is cut and spaced for the
+  wider of the two: a character can be lost, but nothing leaves the screen.
+- **The header has columns.** The app's name, the link state and what that state
+  means now sit in fixed slots. The status text used to start wherever the state
+  label was measured to end, which is how "Connected" and "all caught up" ended
+  up on top of each other.
+- **A notification opens.** Enter on a notification shows it as a thread: who
+  sent it, the whole message in a bubble the way the game's own messages app
+  shows one, and the reply when there is one. Up and Down scroll a long message,
+  Enter replies from there, Esc goes back. The list wraps two lines of the
+  message instead of one, and every row carries a round badge with the app's
+  letter, so the list reads as an app rather than as rows of text.
+- **Cards are taller** to hold the second line of the message.
+
 ## 1.2.0 - notifications that leave when the phone drops them, and a screen you can read
 
 - **Dismissing on the phone now clears the notification in game.** This was the
