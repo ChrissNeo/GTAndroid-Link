@@ -1,6 +1,6 @@
 # GTAndroid Link CI. Every push to main:
 #   1. cross-compiles GTAndroidLink.asi with Zig (no Visual Studio needed),
-#   2. packages the three release zips with tools/make-dist.sh,
+#   2. packages the four release zips with tools/make-dist.sh,
 #   3. uploads them as build artifacts (kept for 90 days), and
 #   4. when the version in vicemod.json has no release yet, publishes the
 #      zips to a GitHub release cut at exactly the commit that was built.
@@ -9,6 +9,8 @@ name: Build
 
 on:
   push:
+    branches: [main]
+  pull_request:
     branches: [main]
   workflow_dispatch:
 
@@ -25,6 +27,9 @@ jobs:
 
       - name: Install Zig 0.17.1
         run: python3 -m pip install --break-system-packages --quiet ziglang==0.17.1
+
+      - name: Install SVG rasterizer
+        run: sudo apt-get update && sudo apt-get install -y librsvg2-bin
 
       - name: Fetch the ViceHook SDK
         run: ./tools/get-sdk.sh
@@ -44,6 +49,7 @@ jobs:
           retention-days: 90
 
       - name: Publish a release if the version is new
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -65,4 +71,5 @@ jobs:
             --notes-file release-notes.md \
             "dist/GTAndroidLink-$version.zip" \
             "dist/GTAndroidLink-$version-manual.zip" \
+            "dist/GTAndroidLink-$version-phone-icon.zip" \
             "dist/GTAndroidLink-$version-source.zip"

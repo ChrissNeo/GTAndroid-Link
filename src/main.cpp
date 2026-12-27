@@ -57,6 +57,7 @@ vs::UiState g_ui;
 std::atomic<bool> g_run{true};
 std::atomic<int> g_pollMs{1500};
 HANDLE g_pollThread = nullptr;
+HANDLE g_pollWake = nullptr;
 
 bool g_selected = false;   // our tile was chosen on the phone
 bool g_screenActive = false;
@@ -112,7 +113,13 @@ uint64_t iconSetting() {
     const std::string s = vs::toLower(buf);
     if (s == "messages") return kIconMessages;
     if (s == "camera") return kIconCamera;
+    // Install the optional vicerpf phone-icon package before selecting this.
+    if (s == "custom") return vs::name64("app_icon_gtandroidlink");
     return kIconDefault;
+}
+
+void requestPoll() {
+    if (g_pollWake) SetEvent(g_pollWake);
 }
 
 void closeComposer() {
@@ -171,7 +178,9 @@ void markSelectedRead() {
     if (items.empty()) return;
     if (g_ui.selected >= (int)items.size()) g_ui.selected = (int)items.size() - 1;
     if (g_ui.selected < 0) g_ui.selected = 0;
-    g_store.markRead(items[(size_t)g_ui.selected].id);
+    const bool changed = g_store.markRead(items[(size_t)g_ui.selected].id);
+    g_ui.status = changed ? "Marked as read" : "Already read";
+    g_ui.statusUntil = vs::nowSec() + 3;
     g_ui.touch();
 }
 
@@ -231,7 +240,9 @@ void setOpenPhone(bool on) {
 void setBadge(bool on) {
     g_cfg.badge = on;
     configSet("general", "badge", on ? "1" : "0");
-    if (!on) phoneAppBadge(appId(), FALSE);
+    const size_t unread = g_store.unread();
+    g_lastUnread = unread;
+    phoneAppBadge(appId(), on && unread > 0 ? TRUE : FALSE);
     if (g_itemBadge >= 0) menuItemSet(g_page, g_itemBadge, on ? 1 : 0);
 }
 
@@ -247,6 +258,7 @@ void setSource(int value) {
     f.maxItems = g_cfg.maxItems;
     g_store.configure(f);
     if (g_itemSource >= 0) menuItemSet(g_page, g_itemSource, value);
+    requestPoll();
 }
 
 void setReplyMode(int value) {
@@ -264,14 +276,15 @@ void activateSetting(int row) {
         case 2: setBadge(!g_cfg.badge); break;
         case 3: setSource((g_cfg.source + 1) % 3); break;
         case 4: setReplyMode((g_cfg.replyMode + 1) % 4); break;
-        case 5:
-            g_store.markAllRead();
-            g_ui.status = "All read";
+        case 5: {
+            const bool changed = g_store.markAllRead();
+            g_ui.status = changed ? "All read" : "No unread notifications";
             g_ui.statusUntil = vs::nowSec() + 3;
             break;
+        }
         case 6:
-            g_store.poll();
-            g_ui.status = "Read the database again";
+            requestPoll();
+            g_ui.status = "Refreshing notifications...";
             g_ui.statusUntil = vs::nowSec() + 3;
             break;
     }
@@ -281,7 +294,7 @@ void activateSetting(int row) {
 // ---- input ----------------------------------------------------------------
 
 void handleSettingsKey(int key) {
-    if (key == VK_ESCAPE || key == 'S') {
+    if (key == VK_ESCAPE || key == 'S' || key == 's') {
         closeSettings();
         return;
     }
@@ -383,7 +396,9 @@ void handlePad(WORD pressed) {
     }
     if (pressed & kPadX) markSelectedRead();
     if (pressed & kPadY) {
-        g_store.poll();
+        requestPoll();
+        g_ui.status = "Refreshing notifications...";
+        g_ui.statusUntil = vs::nowSec() + 3;
         g_ui.touch();
     }
     if (pressed & kPadRightThumb) {
@@ -487,9 +502,23 @@ void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
 }
 
 void onPhoneSelect(const char*, const char* json, void*) {
-    const char* id = strstr(json, "\"focused\":");
-    const bool home = strstr(json, "\"home\":true") != nullptr;
-    if (!id || !home) return;
+    // ViceHook removes a text-card page when the player selects any phone item.
+    // Do not call phoneScreenShow(0) while the card owns the screen: ViceHook
+    // treats that as an explicit request to remove the card page too.
+    if (g_cardOnPhone) {
+        vlog("phone item selected; releasing card page " + std::to_string(g_cardOnPhone));
+        g_cardOnPhone = 0;
+    }
+
+    const char* id = json ? strstr(json, "\"focused\":") : nullptr;
+    const bool home = json && strstr(json, "\"home\":true") != nullptr;
+    if (!id || !home) {
+        // Selecting another app or leaving the home screen gives the phone
+        // back to the game. Do not leave our tile logically selected.
+        g_selected = false;
+        g_ui.touch();
+        return;
+    }
     char* end = nullptr;
     const unsigned long v = strtoul(id + 10, &end, 10);
     g_selected = (uint32_t)v == appId();
@@ -497,11 +526,30 @@ void onPhoneSelect(const char*, const char* json, void*) {
 }
 
 void onPhoneCard(const char*, const char* json, void*) {
-    // The phone was opened on one of our cards: its page is on the screen, so
-    // our own phoneScreenShow calls stand back until the phone closes.
-    const char* id = strstr(json, "\"id\":");
+    // ViceHook has put the text card's own layer on the phone. Leave it alone
+    // until the phone closes or the player chooses another phone item.
+    const char* id = json ? strstr(json, "\"id\":") : nullptr;
     if (!id) return;
     g_cardOnPhone = atoi(id + 5);
+    if (g_cardOnPhone <= 0) {
+        g_cardOnPhone = 0;
+        return;
+    }
+
+    // A card opened on the phone has been read. Close any temporary editor so
+    // returning from the card lands on the notification list.
+    closeComposer();
+    closeSettings();
+    for (const Card& card : g_cards) {
+        if (card.id == g_cardOnPhone && card.notif.id != 0) {
+            if (g_store.markRead(card.notif.id)) {
+                g_ui.status = "Marked as read";
+                g_ui.statusUntil = vs::nowSec() + 3;
+            }
+            break;
+        }
+    }
+    g_ui.touch();
     vlog("the phone is open on card " + std::to_string(g_cardOnPhone));
 }
 
@@ -560,10 +608,14 @@ void loadConfig() {
     if (g_itemReply >= 0) menuItemSet(g_page, g_itemReply, g_cfg.replyMode);
     if (g_itemSource >= 0) menuItemSet(g_page, g_itemSource, g_cfg.source);
     if (g_itemBadge >= 0) menuItemSet(g_page, g_itemBadge, g_cfg.badge ? 1 : 0);
+    g_lastUnread = g_store.unread();
+    phoneAppBadge(appId(), g_cfg.badge && g_lastUnread > 0 ? TRUE : FALSE);
 }
 
 void cbMarkRead(int, int, int, void*) {
-    g_store.markAllRead();
+    const bool changed = g_store.markAllRead();
+    g_ui.status = changed ? "All read" : "No unread notifications";
+    g_ui.statusUntil = vs::nowSec() + 3;
     g_ui.touch();
 }
 
@@ -615,7 +667,10 @@ void cbStatus(int, int, int, void*) {
 DWORD WINAPI pollThread(void*) {
     while (g_run) {
         g_store.poll();
-        Sleep((DWORD)g_pollMs.load());
+        if (!g_run) break;
+        const DWORD interval = (DWORD)g_pollMs.load();
+        if (g_pollWake) WaitForSingleObject(g_pollWake, interval);
+        else Sleep(interval);
     }
     return 0;
 }
@@ -641,14 +696,20 @@ void placeCards() {
         g_cards.insert(g_cards.begin(), c);
         vlog("notification: " + c.sender + " - " + c.text);
     }
-    while (g_cards.size() > 3) freeCard(g_cards.end() - 1);
+    while (g_cards.size() > 3) {
+        // Keep the notification page alive for as long as it is on the phone.
+        const auto oldest = std::find_if(g_cards.rbegin(), g_cards.rend(),
+                                         [](const Card& c) { return c.id != g_cardOnPhone; });
+        if (oldest == g_cards.rend()) break;
+        freeCard(oldest.base() - 1);
+    }
 
     for (size_t i = 0; i < g_cards.size();) {
         Card& c = g_cards[i];
         if (c.id > 0) {
             // The card is up: gone already? Then its page goes too.
             const int state = hudTextCardStatus(c.id);
-            if (state == 6) {
+            if (state == 6 && c.id != g_cardOnPhone) {
                 freeCard(g_cards.begin() + (long)i);
                 continue;
             }
@@ -680,7 +741,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.1.2 starting");
+    vlog("GTAndroid Link 1.1.3 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);
@@ -747,6 +808,8 @@ void scriptMain() {
     int recordedCaret = -1;
     int shown = 0;
 
+    g_pollWake = CreateEventW(nullptr, FALSE, FALSE, nullptr);  // auto-reset: manual refresh wakes the worker
+    if (!g_pollWake) vlog("could not create the poll wake event; refresh will wait for the next interval");
     g_pollThread = CreateThread(nullptr, 0, pollThread, nullptr, 0, nullptr);
 
     int lastVersion = configVersion();
@@ -858,11 +921,33 @@ void scriptMain() {
             const uint32_t pressed = mouse.buttons & ~g_mousePrev;
             g_mousePrev = mouse.buttons;
             if (g_screenActive) {
-                if (wheel > 0)
-                    moveSelection(-1);
-                else if (wheel < 0)
-                    moveSelection(1);
-                if (pressed & 1) handleKey(VK_RETURN);   // click: confirm
+                if (g_ui.settings) {
+                    if (wheel > 0) handleSettingsKey(VK_UP);
+                    else if (wheel < 0) handleSettingsKey(VK_DOWN);
+                    if ((pressed & 1) && mouse.inside &&
+                        mouse.x >= 0.036f && mouse.x <= 0.964f) {
+                        constexpr float kSettingsTop = 0.130f;
+                        constexpr float kSettingsStep = 0.094f;
+                        constexpr float kSettingsHeight = 0.082f;
+                        if (mouse.y >= kSettingsTop &&
+                            mouse.y < kSettingsTop + kSettingsStep * kSettingRows) {
+                            const int row = (int)((mouse.y - kSettingsTop) / kSettingsStep);
+                            const float rowTop = kSettingsTop + row * kSettingsStep;
+                            // The visual rows are shorter than their pitch. Ignore
+                            // the gaps so a click between rows cannot trigger one.
+                            if (row >= 0 && row < kSettingRows &&
+                                mouse.y < rowTop + kSettingsHeight) {
+                                g_ui.setRow = row;
+                                g_ui.touch();
+                                activateSetting(row);
+                            }
+                        }
+                    }
+                } else {
+                    if (wheel > 0) moveSelection(-1);
+                    else if (wheel < 0) moveSelection(1);
+                    if (pressed & 1) handleKey(VK_RETURN);   // click: confirm
+                }
                 if (pressed & 2) handleKey(VK_ESCAPE);  // right click: back
             }
         }
@@ -891,7 +976,12 @@ void scriptMain() {
         int show = 0;
         if (focus && g_selected && screenLayer && !g_cardOnPhone) show = screenLayer;
         else if (focus && !g_selected && nameLayer && !g_cardOnPhone) show = nameLayer;
-        if (show != shown || (show == screenLayer && show && shownVersion != recorded)) {
+        // hudTextCard temporarily owns this plugin's phone layer. Calling
+        // phoneScreenShow(0) here would also tear down the notification page.
+        // Leave the layer alone; ViceHook restores the layer that was there
+        // before the card when the player selects an item or closes the phone.
+        if (!g_cardOnPhone &&
+            (show != shown || (show == screenLayer && show && shownVersion != recorded))) {
             phoneScreenShow(show);
             shown = show;
             shownVersion = recorded;
@@ -911,10 +1001,15 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH) {
         g_run = false;
+        if (g_pollWake) SetEvent(g_pollWake);
         if (g_pollThread) {
-            WaitForSingleObject(g_pollThread, 2500);
+            WaitForSingleObject(g_pollThread, 5000);
             CloseHandle(g_pollThread);
             g_pollThread = nullptr;
+        }
+        if (g_pollWake) {
+            CloseHandle(g_pollWake);
+            g_pollWake = nullptr;
         }
         g_reply.stop();
         keyboardHandlerUnregister(onKey);

@@ -246,7 +246,7 @@ size_t Store::unread() const {
     return n;
 }
 
-void Store::markAllRead() {
+bool Store::markAllRead() {
     std::lock_guard<std::mutex> lock(m_);
     bool changed = false;
     for (auto& i : items_) {
@@ -256,17 +256,19 @@ void Store::markAllRead() {
         }
     }
     if (changed) ++version_;
+    return changed;
 }
 
-void Store::markRead(int64_t id) {
+bool Store::markRead(int64_t id) {
     std::lock_guard<std::mutex> lock(m_);
     for (auto& i : items_) {
         if (i.id == id && i.unread) {
             i.unread = false;
             ++version_;
-            break;
+            return true;
         }
     }
+    return false;
 }
 
 void Store::markReplied(int64_t id) {
@@ -309,6 +311,11 @@ uint64_t Store::version() const {
     return version_;
 }
 
+bool Store::ready() const {
+    std::lock_guard<std::mutex> lock(m_);
+    return ready_;
+}
+
 std::string Store::lastError() const {
     std::lock_guard<std::mutex> lock(m_);
     return error_;
@@ -342,6 +349,10 @@ void Store::setError(const std::string& error) {
 }
 
 bool Store::poll() {
+    // The notification database reader owns process-wide SQLite function
+    // pointers and one-time logging flags. Serialize every refresh, even if a
+    // future caller accidentally bypasses the poll worker.
+    std::lock_guard<std::mutex> pollLock(pollMutex_);
     if (!loadSqlite()) {
         setError("winsqlite3.dll was not found");
         return false;
@@ -351,6 +362,14 @@ bool Store::poll() {
     {
         std::lock_guard<std::mutex> lock(m_);
         cfg = cfg_;
+    }
+
+    bool foundPhoneLink = false;
+    bool foundPhoneLinkHandler = false;
+    bool scanPhoneLinkHandler = false;
+    {
+        std::lock_guard<std::mutex> lock(m_);
+        scanPhoneLinkHandler = !phoneLinkHandler_;
     }
 
     const std::wstring live = dbPath();
@@ -475,7 +494,7 @@ bool Store::poll() {
 
         const bool phoneLink = looksLikePhoneLink(primary, secondary) ||
                                containsI(payload, "yourphone") || containsI(payload, "crossdevice");
-        if (phoneLink) phoneLinkSeen_ = true;
+        if (phoneLink) foundPhoneLink = true;
 
         const bool namedApp = containsI(payload, "whatsapp") || containsI(payload, "instagram");
         if (cfg.source == 0 && !phoneLink) continue;
@@ -524,17 +543,17 @@ bool Store::poll() {
 
     // Phone Link's own handler in the database proves the phone is linked, even
     // before the first notification arrives.
-    if (!phoneLinkHandler_) {
+    if (scanPhoneLinkHandler) {
         void* hst = nullptr;
         if (g_sql.prepare_v2(db, "SELECT * FROM NotificationHandler LIMIT 200", -1, &hst, nullptr) ==
             kSqliteOk) {
             const int cols = g_sql.column_count(hst);
-            while (g_sql.step(hst) == kSqliteRow && !phoneLinkHandler_) {
+            while (g_sql.step(hst) == kSqliteRow && !foundPhoneLinkHandler) {
                 for (int i = 0; i < cols; ++i) {
                     const std::string v = colAnyText(hst, i);
                     if (containsI(v, "yourphone") || containsI(v, "crossdevice") ||
                         containsI(v, "phonelink") || containsI(v, "phonenumber")) {
-                        phoneLinkHandler_ = true;
+                        foundPhoneLinkHandler = true;
                         break;
                     }
                 }
@@ -546,12 +565,15 @@ bool Store::poll() {
     g_sql.close_v2(db);
     if (dump) g_dumped = true;
 
-    phoneLinkProcess_ = phoneLinkRunning();
+    const bool phoneLinkProcess = phoneLinkRunning();
 
     // Merge into the store.
     std::vector<Notif> added;
     {
         std::lock_guard<std::mutex> lock(m_);
+        phoneLinkSeen_ = phoneLinkSeen_ || foundPhoneLink;
+        phoneLinkHandler_ = phoneLinkHandler_ || foundPhoneLinkHandler;
+        phoneLinkProcess_ = phoneLinkProcess;
         for (auto& n : found) {
             if (!seen_.insert(n.id).second) continue;
             n.seen = nowSec();
@@ -576,10 +598,6 @@ bool Store::poll() {
             for (const auto& n : items_) keep.insert(n.id);
             seen_.swap(keep);
         }
-    }
-
-    {
-        std::lock_guard<std::mutex> lock(m_);
         first_ = false;
         ready_ = true;
         dbOk_ = true;

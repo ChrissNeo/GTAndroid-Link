@@ -15,7 +15,7 @@ build:
   image: ubuntu:24.04
   before_script:
     - apt-get update -qq
-    - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zip unzip curl python3-pip >/dev/null
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zip unzip curl python3-pip librsvg2-bin >/dev/null
     - python3 -m pip install --break-system-packages --quiet ziglang==0.17.1
     - ./tools/get-sdk.sh
   script:
@@ -50,15 +50,18 @@ release:
   release:
     tag_name: '$CI_COMMIT_TAG'
     name: 'GTAndroidLink $CI_COMMIT_TAG'
-    description: 'Windows/Phone Link notifications on the in-game phone. GTAndroidLink-1.1.2-manual.zip holds the plugin; GTAndroidLink-1.1.2.zip is the ViceHook mod package. See the README.'
+    description: 'Windows/Phone Link notifications on the in-game phone. GTAndroidLink-1.1.3-manual.zip is for copying files by hand; GTAndroidLink-1.1.3.zip is the mod-manager / ViceHook package. See the README.'
     assets:
       links:
         - name: 'GTAndroidLink mod package (ViceHook install)'
-          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2.zip'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.3/GTAndroidLink-1.1.3.zip'
           link_type: package
         - name: 'GTAndroidLink manual install zip'
-          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2-manual.zip'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.3/GTAndroidLink-1.1.3-manual.zip'
+          link_type: package
+        - name: 'GTAndroidLink optional phone icon (vicerpf)'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.3/GTAndroidLink-1.1.3-phone-icon.zip'
           link_type: package
         - name: 'GTAndroidLink source zip'
-          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2-source.zip'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.3/GTAndroidLink-1.1.3-source.zip'
           link_type: other

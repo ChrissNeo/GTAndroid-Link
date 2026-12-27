@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="tilebg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08152f"/>
+      <stop offset="1" stop-color="#23153f"/>
+    </linearGradient>
+    <linearGradient id="android" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#a5fbff"/>
+      <stop offset=".55" stop-color="#25d8f0"/>
+      <stop offset="1" stop-color="#148ed4"/>
+    </linearGradient>
+    <linearGradient id="bell" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#ff9de9"/>
+      <stop offset="1" stop-color="#d348c6"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="100" fill="url(#tilebg)"/>
+  <rect x="12" y="12" width="488" height="488" rx="90" fill="none" stroke="#65eaff" stroke-opacity=".65" stroke-width="10"/>
+  <path d="M108 230c0-83 66-150 148-150s148 67 148 150v78H108z" fill="url(#android)"/>
+  <path d="M136 286h240v73c0 27-22 49-49 49H185c-27 0-49-22-49-49z" fill="#1496d4"/>
+  <g fill="#08152f">
+    <circle cx="208" cy="226" r="15"/>
+    <circle cx="305" cy="226" r="15"/>
+  </g>
+  <path d="M105 128 80 96M407 128l25-32" stroke="#81f6ff" stroke-width="18" stroke-linecap="round"/>
+  <circle cx="359" cy="366" r="112" fill="#111631" stroke="#ff9be9" stroke-width="9"/>
+  <path d="M304 382c20-17 30-34 30-66 0-32 19-55 45-55s45 23 45 55c0 32 10 49 30 66 8 7 3 19-7 19H311c-10 0-15-12-7-19z" fill="url(#bell)"/>
+  <path d="M364 415c3 14 8 21 15 21s12-7 15-21" fill="none" stroke="#ffe0f7" stroke-width="15" stroke-linecap="round"/>
+  <circle cx="133" cy="157" r="9" fill="#ff9de9"/>
+  <circle cx="386" cy="116" r="8" fill="#80f6ff"/>
+</svg>
