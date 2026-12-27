@@ -2,11 +2,11 @@
 
 ## 1.1.4 - Palm release asset selection
 
-- **Windows notification type filter.** The database reader now checks
-  `Notification.Type` for toast records instead of treating
-  `NotificationHandler.HandlerType` as a toast flag. The latter identifies
-  the app handler class (such as desktop or immersive), so valid notifications
-  are no longer discarded because of their handler class.
+- **Windows notification schema.** The reader checks
+  `Notification.Type` for toast records rather than treating
+  `NotificationHandler.HandlerType` (for example `app:desktop` or
+  `app:immersive`) as a toast flag. Its database join also supports the common
+  Windows schema, where `NotificationHandler.SecondaryId` is absent.
 - Added a byte-identical `GTAndroidLink-1.1.4-vodka.zip` alias for the
   manager package. Palm ranks GitHub release assets by filename; without a
   runner-specific name, its recommendation can point at the manual or

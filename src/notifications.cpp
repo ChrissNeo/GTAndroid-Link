@@ -14,10 +14,10 @@ using namespace vs;
 // Windows ships SQLite as winsqlite3.dll. We load it by name so the plugin
 // has no bundled database engine.
 //
-// wpndatabase.db keeps a toast's text in Notification.Payload (the toast's XML)
-// and its app identity/class in NotificationHandler (PrimaryId/SecondaryId,
-// HandlerType). The toast/tile/badge kind is Notification.Type. Older readers
-// look for Text1..N columns in Notification; those are read too when present.
+// wpndatabase.db keeps a toast's text and kind in Notification (Payload/Type),
+// and its app identity/class in NotificationHandler (PrimaryId/HandlerType).
+// SecondaryId is optional across Windows database schemas. Older readers look
+// for Text1..N columns in Notification; those are read too when present.
 namespace {
 
 struct Sqlite {
@@ -411,11 +411,20 @@ bool Store::poll() {
     // type are in NotificationHandler. Some builds name the columns differently,
     // so the query is tried in the shapes the Windows versions use.
     static const char* const kQueries[] = {
+        // Some Windows schemas have a SecondaryId; the common schema does not.
         "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
         "h.HandlerType AS h_type "
         "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
         "ORDER BY n.rowid DESC LIMIT 200",
+        "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, "
+        "h.HandlerType AS h_type "
+        "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "ORDER BY n.rowid DESC LIMIT 200",
         "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, h.SecondaryId AS h_secondary, "
+        "h.Type AS h_type "
+        "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
+        "ORDER BY n.rowid DESC LIMIT 200",
+        "SELECT n.rowid AS n_rowid, n.*, n.Type AS n_type, h.PrimaryId AS h_primary, "
         "h.Type AS h_type "
         "FROM Notification n LEFT JOIN NotificationHandler h ON h.RecordId = n.HandlerId "
         "ORDER BY n.rowid DESC LIMIT 200",
