@@ -436,8 +436,8 @@ needed.
   through **v1.1.2**, including the initial GTAndroid Link release.
 - **OpenAI ChatGPT** - the **v1.1.3 maintenance patch**: notification-card
   handoff, mark-as-read behavior, settings and mouse input, refresh threading,
-  packaging/metadata and documentation; and the **v1.1.4 Palm release-asset
-  selection correction**.
+  packaging/metadata and documentation; and the **v1.1.4 Palm asset-selection
+  and Windows notification-database fixes**.
 
 ## License
 

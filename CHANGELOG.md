@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.4 - Palm release asset selection
+## 1.1.4 - Palm packaging and notification database fixes
 
 - **Windows notification schema.** The reader checks
   `Notification.Type` for toast records rather than treating
