@@ -13,8 +13,8 @@
 - Manual refresh wakes the single database-reader worker instead of starting
   a second SQLite poll on the game's script thread. Store polling and readiness
   state are synchronized.
-- Added editable SVG artwork, the correct PortWatch listing instructions and
-  an optional vicerpf package for the in-game phone tile icon.
+- Added PortWatch and Palm metadata, the PortWatch listing instructions and
+  an optional vicerpf texture package for the in-game phone tile.
 
 ## 1.1.2 - the GitHub move
 
@@ -56,7 +56,7 @@
 
 ## 1.0.1 - the rename (GitLab)
 
-- Renamed to **GTAndroid Link** (new app id, new file names) (new app id, new file names).
+- Renamed to **GTAndroid Link** (new app id, new file names).
 - **Fixed the missing notifications.** The reader looked for `Text1..N`
   columns in the `Notification` table; Windows keeps a toast's text in
   `Notification.Payload` (the toast's XML) and its app id in

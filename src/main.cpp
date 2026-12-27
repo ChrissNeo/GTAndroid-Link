@@ -513,6 +513,9 @@ void onPhoneSelect(const char*, const char* json, void*) {
     const char* id = json ? strstr(json, "\"focused\":") : nullptr;
     const bool home = json && strstr(json, "\"home\":true") != nullptr;
     if (!id || !home) {
+        // Selecting another app or leaving the home screen gives the phone
+        // back to the game. Do not leave our tile logically selected.
+        g_selected = false;
         g_ui.touch();
         return;
     }
@@ -738,7 +741,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.1.2 starting");
+    vlog("GTAndroid Link 1.1.3 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);
@@ -921,14 +924,23 @@ void scriptMain() {
                 if (g_ui.settings) {
                     if (wheel > 0) handleSettingsKey(VK_UP);
                     else if (wheel < 0) handleSettingsKey(VK_DOWN);
-                    if ((pressed & 1) && mouse.inside) {
+                    if ((pressed & 1) && mouse.inside &&
+                        mouse.x >= 0.036f && mouse.x <= 0.964f) {
                         constexpr float kSettingsTop = 0.130f;
                         constexpr float kSettingsStep = 0.094f;
-                        const int row = (int)((mouse.y - kSettingsTop) / kSettingsStep);
-                        if (mouse.y >= kSettingsTop && row >= 0 && row < kSettingRows) {
-                            g_ui.setRow = row;
-                            g_ui.touch();
-                            activateSetting(row);
+                        constexpr float kSettingsHeight = 0.082f;
+                        if (mouse.y >= kSettingsTop &&
+                            mouse.y < kSettingsTop + kSettingsStep * kSettingRows) {
+                            const int row = (int)((mouse.y - kSettingsTop) / kSettingsStep);
+                            const float rowTop = kSettingsTop + row * kSettingsStep;
+                            // The visual rows are shorter than their pitch. Ignore
+                            // the gaps so a click between rows cannot trigger one.
+                            if (row >= 0 && row < kSettingRows &&
+                                mouse.y < rowTop + kSettingsHeight) {
+                                g_ui.setRow = row;
+                                g_ui.touch();
+                                activateSetting(row);
+                            }
                         }
                     }
                 } else {

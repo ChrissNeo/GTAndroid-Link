@@ -2,6 +2,7 @@
   <img src="assets/GTAndroidLink-icon.svg" width="128" alt="GTAndroid Link icon" />
 </p>
 
+
 # GTAndroid Link
 
 Windows notifications on the in-game phone in GTA VI, shown the way the game
@@ -20,22 +21,9 @@ game files.
 
 ## What's new in 1.1.3
 
-- **The category in the notification.** A card now reads
-  `WhatsApp — John: See you at 8?`: the phone app that sent it as the sender,
-  and `Sender: message` as the text. Phone Link toasts (WhatsApp, Messages,
-  SMS, ...) always have their phone app peeled off as the category.
-- **The reply goes to the right conversation.** The reply box and its Send
-  button are now looked for inside the notification's own container, so no
-  other control is touched. In the notification centre the notification's
-  Reply button is clicked first to open the box, then the text is typed and
-  sent; if it cannot be, you get the clipboard, not a click somewhere else.
-- **Like an in-game SMS.** The notification is posted with the game's own
-  text-message card (with the game's stock contact picture) and the phone
-  opens in the player's hand with the message on its screen
-  (`[general] open_phone=1`, as the game does for its own texts).
-- **A modern look.** The app's screen was redrawn: rounded cards, a status bar
-  with the signal icon and the coloured dot, tab pills, a scroll bar, and the
-  message page the phone opens on.
+- **Notification-card handoff.** The app no longer clears its own phone layer
+  while ViceHook is showing the notification card. Selecting another phone
+  item or closing the phone returns control cleanly to the phone UI.
 - **Mark as read.** `M` (or `X` / Square on a pad) marks the selected
   notification read, opening its in-game text card marks it read too, and
   replying marks it read. The settings sheet and ViceMenu page both offer
@@ -43,9 +31,22 @@ game files.
 - **Settings and mouse input.** The settings sheet supports the mouse wheel and
   clicking a row, not just keyboard/controller selection. Manual refresh wakes
   the database reader instead of doing SQLite work on the game thread.
-- **Notification-card handoff.** The app no longer clears its own phone layer
-  while ViceHook is showing the notification card. Selecting another phone
-  item or closing the phone returns control cleanly to the phone UI.
+
+## What's new in 1.1.2
+
+- **The category in the notification.** A card reads
+  `WhatsApp — John: See you at 8?`: the phone app that sent it as the sender,
+  and `Sender: message` as the text. Phone Link toasts (WhatsApp, Messages,
+  SMS, ...) have their phone app peeled off as the category.
+- **The reply goes to the right conversation.** The reply box and its Send
+  button are found inside the notification's own container. In the notification
+  centre the notification's Reply button opens the box before the text is typed
+  and sent; if that is unavailable, the text is copied to the clipboard.
+- **Like an in-game SMS.** The notification uses the game's own text-message
+  card with its stock contact picture, and the phone opens in the player's hand
+  on the message page (`[general] open_phone=1`).
+- **A modern look.** The app's screen was redrawn with rounded cards, a status
+  bar and signal indicator, tab pills, a scroll bar, and a message page.
 
 
 
@@ -106,8 +107,9 @@ the Palm package.
 
 ### Listing it in Palm's PortWatch source
 
-Palm reads PortWatch VI's published catalogue; a metadata file in this
-repository does not register a mod. To request a listing, submit the public
+The repository and mod-manager ZIP include `portwatch.json` for PortWatch
+project metadata and `mod.json` for Palm's compatibility checks. Those files
+do not bypass catalogue review. To request a listing, submit the public
 repository or release URL, the mod version, the tested game/runner build and
 reproducible test notes through the [PortWatch Mods page](https://portwatchvi.com/mods).
 The [Creator Desk](https://portwatchvi.com/creators) handles corrections and
@@ -409,9 +411,12 @@ needed.
 ## Contributors
 
 - **[ChrissNeo](https://github.com/ChrissNeo)** - project owner, testing,
-  requirements, releases.
-- **Z.ai's GLM assistant** - the initial plugin code, the
-  rename to GTAndroid Link, the CI and this 1.1.3 build.
+  requirements and releases.
+- **Z.ai's GLM assistant** - original plugin implementation and development
+  through **v1.1.2**, including the initial GTAndroid Link release.
+- **OpenAI ChatGPT** - the **v1.1.3 maintenance patch**: notification-card
+  handoff, mark-as-read behavior, settings and mouse input, refresh threading,
+  packaging/metadata and documentation.
 
 ## License
 

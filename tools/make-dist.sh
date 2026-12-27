@@ -19,7 +19,7 @@ trap 'rm -rf "$stage"' EXIT
 
 # Standard mod-manager package: this is the one for Palm and ViceHook's installer.
 mkdir -p "$stage/asi"
-cp vicemod.json "$stage/"
+cp vicemod.json mod.json portwatch.json "$stage/"
 cp GTAndroidLink.asi "$stage/asi/"
 (cd "$stage" && zip -q -r "$OLDPWD/dist/$name.zip" .)
 
@@ -41,7 +41,7 @@ cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/data/
 # Source package, including the original project art and optional texture mod.
 rm -rf "$stage"
 mkdir -p "$stage/SDK/inc" "$stage/SDK/lib"
-cp CMakeLists.txt build.bat build.sh README.md LICENSE THIRD_PARTY.md vicemod.json "$stage/"
+cp CMakeLists.txt build.bat build.sh README.md LICENSE THIRD_PARTY.md vicemod.json mod.json portwatch.json "$stage/"
 cp GTAndroidLink/GTAndroidLink.manifest.ini GTAndroidLink/GTAndroidLink.ini GTAndroidLink/install.bat "$stage/"
 cp -r src tools phone-icon "$stage/"
 mkdir -p "$stage/assets"
