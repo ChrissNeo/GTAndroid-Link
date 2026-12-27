@@ -5,8 +5,10 @@
 
 # GTAndroid Link
 
-Windows notifications on the in-game phone in GTA VI, shown the way the game
-shows a text message, with a best-effort reply.
+![GTAndroid Link](assets/GTAndroidLink-banner.png)
+
+Your Android phone's notifications on the in-game phone in GTA 6 (GTA VI),
+shown the way the game shows a text message, with a best-effort reply.
 
 GTAndroid Link adds a **GTAndroid Link** app to the in-game phone. It reads the
 notifications Windows already has (the ones Phone Link mirrors from your Android
@@ -18,6 +20,25 @@ game.
 It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
 under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
 game files.
+
+## What's new in 1.2.0
+
+- **Dismissing a notification on the phone clears it in game.** The list used to
+  prune only ids at or below the newest one still in the database, so the newest
+  notification - the one you are most likely to dismiss - could never go. An id
+  that the database handed over and then stopped handing over is what a
+  dismissal looks like from this side, and that is what removes it now.
+- **Bigger, clearer text.** Senders and message text are larger, and read and
+  unread notifications are further apart in colour, so the difference shows at
+  phone size.
+- **Nothing is cut off at the right edge.** Text is measured with a margin
+  because the game draws it slightly wider than it measures, and the content
+  margin clears the phone's frame.
+- **Solid cards and a real settings sheet.** Cards no longer let the game show
+  through, and the sheet no longer puts the header behind its own title.
+- **A rounded icon and a wide banner**, cut from one artwork by
+  `tools/render-icons.sh` with Pillow, so the build needs no librsvg. The banner
+  is there for Palm, which reads a mod's picture from the README.
 
 ## What's new in 1.1.6
 

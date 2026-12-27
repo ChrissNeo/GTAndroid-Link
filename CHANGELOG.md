@@ -1,5 +1,43 @@
 # Changelog
 
+## 1.2.0 - notifications that leave when the phone drops them, and a screen you can read
+
+- **Dismissing on the phone now clears the notification in game.** This was the
+  real bug behind "mark as read does nothing". The list pruned a notification
+  only when its id was at or below the newest id still in the database. Dismiss
+  the newest notification on the phone and the newest surviving row is older
+  than it, so that notification looked like one Windows had not written yet and
+  stayed in the list for ever. A notification is now removed when an id the
+  database actually handed over stops being there, which is what a dismissal
+  looks like from this side. A test notification, and anything the filters keep
+  off the list, was never in the database and is never removed this way. When
+  the query comes back full at its 200-row limit, the rows at the old end are
+  left alone rather than guessed at.
+- **The list is readable.** Senders are 0.046 of the screen instead of 0.040,
+  message text 0.034 instead of 0.030, and the dim greys behind unread and read
+  text are further apart, so an unread notification looks different from a read
+  one at phone size rather than only on paper.
+- **Nothing runs off the right edge.** Measured text came back a little short of
+  what the game draws, and the layout trusted it: the last letters of cards,
+  values, timestamps and hints were cut by the phone's own frame. Every
+  measurement used for layout now carries an eight percent margin, and the
+  content margin grew to 0.062 so the phone's frame has room of its own.
+- **Cards are opaque.** The cards were white at twenty percent alpha over the
+  gradient, which let the game show through the panel and read as a different
+  colour from one row to the next. They are solid colours now.
+- **The settings sheet is a sheet.** It was a near-black wash, so the header
+  behind it showed through and the title read as two texts on top of each other.
+  The header is skipped while the sheet is open, and values are measured and cut
+  to the space left of the label instead of being right-aligned into it.
+- **The app has a proper icon.** `assets/GTAndroidLink-art.png` is the rounded
+  artwork, and `tools/render-icons.sh` cuts the 256-pixel icon and the 128-pixel
+  phone tile from it with Pillow, so no librsvg is needed to build any more. The
+  release also carries a wide banner in the README, because Palm reads a mod's
+  picture from the README and only takes one that is big enough and wide enough
+  to be a picture rather than an icon.
+- **The mod says what it is.** The catalogue description and the README name
+  GTA 6 and GTA VI, so the mod is found by the game it is for.
+
 ## 1.1.6 - the look, replies that send, and a package Palm accepts
 
 - **The phone app's screen was redrawn.** A plum gradient with the accent

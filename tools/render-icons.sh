@@ -1,11 +1,35 @@
 #!/usr/bin/env bash
-# Rasterise the source SVG artwork for README/manual packages and the vicerpf texture store.
+# Derives the icon sizes and the readme banner from assets/GTAndroidLink-art.png.
+# Python's Pillow does the work, so no librsvg is needed.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-command -v rsvg-convert >/dev/null 2>&1 || {
-  echo "rsvg-convert is required. Install librsvg2-bin first." >&2
-  exit 1
-}
-mkdir -p assets phone-icon/data/ttdb/ui/ttdb_ui.ttpf
-rsvg-convert -w 256 -h 256 -o assets/GTAndroidLink-icon.png assets/GTAndroidLink-icon.svg
-rsvg-convert -w 128 -h 128 -o phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png phone-icon/app_icon_gtandroidlink.svg
+
+python3 - <<'PY'
+from PIL import Image, ImageDraw
+
+art = Image.open("assets/GTAndroidLink-art.png").convert("RGBA")
+
+# The in-game tile and the repository icon: the artwork at the two sizes used.
+art.resize((256, 256), Image.LANCZOS).save("assets/GTAndroidLink-icon.png")
+art.resize((128, 128), Image.LANCZOS).save(
+    "phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png"
+)
+
+# A wide banner for the README. Palm reads a mod's picture from the README, and
+# only takes one big enough and wide enough to be a picture rather than an icon,
+# so the release needs a banner beside the square icon.
+w, h = 1200, 630
+# A plain vertical fade from deep plum to near black, with the artwork centred.
+banner = Image.new("RGB", (w, h))
+top, bottom = (38, 16, 58), (8, 5, 14)
+for y in range(h):
+    t = y / (h - 1)
+    banner.paste(
+        tuple(round(a + (b - a) * t) for a, b in zip(top, bottom)), (0, y, w, y + 1)
+    )
+side = 470
+icon = art.resize((side, side), Image.LANCZOS)
+banner.paste(icon, ((w - side) // 2, (h - side) // 2), icon)
+banner.save("assets/GTAndroidLink-banner.png")
+print("wrote the icon sizes and the banner")
+PY

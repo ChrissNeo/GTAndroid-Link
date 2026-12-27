@@ -18,10 +18,10 @@ namespace {
 // bottom.
 constexpr uint32_t kBg = 0x0B0710FF;
 constexpr uint32_t kBgTop = 0x2A1236FF;
-constexpr uint32_t kGlass = 0xFFFFFF1AFF;
-constexpr uint32_t kGlassUnread = 0xFFFFFF26;
-constexpr uint32_t kGlassSelected = 0xFFFFFF33;
-constexpr uint32_t kHairline = 0xFFFFFF1A;
+constexpr uint32_t kGlass = 0x2C1C40FF;
+constexpr uint32_t kGlassUnread = 0x3B2557FF;
+constexpr uint32_t kGlassSelected = 0x4C2E70FF;
+constexpr uint32_t kHairline = 0x6A5580FF;
 constexpr uint32_t kText = 0xFFFFFFFF;
 constexpr uint32_t kDim = 0xC9C2D0FF;
 constexpr uint32_t kFaint = 0x8C8394FF;
@@ -32,7 +32,7 @@ constexpr uint32_t kGrey = 0xB9A7C9FF;
 constexpr uint32_t kAmber = 0xFFB03AFF;
 constexpr uint32_t kRed = 0xFF5C6CFF;
 constexpr uint32_t kAccent = 0xFF2E88FF;
-constexpr uint32_t kTabOff = 0xFFFFFF10;
+constexpr uint32_t kTabOff = 0x2C1C40FF;
 constexpr uint32_t kTabOn = 0xFF2E88FF;
 
 // Kept as the names the rest of the file draws with.
@@ -45,8 +45,8 @@ constexpr uint32_t kCardSelected = kGlassSelected;
 // window size. Sizes are deliberately large: the phone is drawn well below its
 // 512 x 1024 size on screen, so a 0.02 text ends up a few pixels tall and
 // cannot be read. Message text is 0.027, senders 0.040, the title 0.048.
-constexpr float kMargin = 0.050f;
-constexpr float kRight = 1.0f - kMargin;  // 0.950
+constexpr float kMargin = 0.062f;
+constexpr float kRight = 0.930f;  // the phone crops the outermost strip of the layer
 constexpr float kListTop = 0.218f;
 constexpr float kRowPitch = 0.150f;
 constexpr float kRowH = 0.136f;
@@ -75,9 +75,16 @@ void text(const std::string& s, float x, float y, float size, uint32_t color, in
     drawTextFont(s.c_str(), x, y, size, color, align, font);
 }
 
+// Measured widths come back a little short of what the game actually draws, so
+// text laid out by them ran off the right edge. Everything measured for layout
+// carries a margin: text that only just fits is treated as not fitting.
+constexpr float kWidthSafety = 1.08f;
+
 float widthOf(const std::string& s, float size, int font) {
     if (s.empty()) return 0.0f;
-    return font == 0 ? getTextWidth(s.c_str(), size) : getTextWidthFont(s.c_str(), size, font);
+    const float w =
+        font == 0 ? getTextWidth(s.c_str(), size) : getTextWidthFont(s.c_str(), size, font);
+    return w * kWidthSafety;
 }
 
 // A filled box with rounded corners: one gradient call from a colour to
@@ -267,7 +274,7 @@ void drawRow(const Notif& n, float y, bool selected) {
     // each in a space measured so they cannot meet.
     const std::string when = n.created > 0 ? relativeText(n.created) : std::string();
     float timeLeft = right;
-    if (!when.empty()) timeLeft = textRight(when, right, y + 0.016f, 0.032f, 0.024f, 0xD8D2E4FF);
+    if (!when.empty()) timeLeft = textRight(when, right, y + 0.014f, 0.036f, 0.026f, 0xD8D2E4FF);
 
     float catRight = timeLeft - 0.012f;
     if (n.unread) {
@@ -277,13 +284,13 @@ void drawRow(const Notif& n, float y, bool selected) {
         catRight = dotX - 0.012f;
     }
     const std::string cat =
-        truncateToWidth(n.app, (std::max)(0.08f, catRight - left), 0.024f, 2);
-    text(cat, left, y + 0.016f, 0.024f, accent, 0, 2);
+        truncateToWidth(n.app, (std::max)(0.08f, catRight - left), 0.026f, 2);
+    text(cat, left, y + 0.014f, 0.026f, accent, 0, 2);
 
     // The sender, then one line of the message.
     const std::string sender =
-        truncateToWidth(n.title.empty() ? n.app : n.title, right - left, 0.040f, 2);
-    text(sender, left, y + 0.048f, 0.040f, n.unread ? kText : 0xBEB4C9FF, 0, 2);
+        truncateToWidth(n.title.empty() ? n.app : n.title, right - left, 0.046f, 2);
+    text(sender, left, y + 0.048f, 0.046f, n.unread ? kText : 0xD2CBDEFF, 0, 2);
 
     float bodyRight = right;
     if (n.replied) {
@@ -291,8 +298,8 @@ void drawRow(const Notif& n, float y, bool selected) {
         bodyRight = textRight(tag, right, y + 0.100f, 0.030f, 0.020f, kGreen) - 0.014f;
     }
     const std::string body =
-        truncateToWidth(n.body, (std::max)(0.08f, bodyRight - left), 0.030f, 0);
-    text(body, left, y + 0.098f, 0.030f, n.unread ? 0xDED8EAFF : 0x9A90A6FF);
+        truncateToWidth(n.body, (std::max)(0.08f, bodyRight - left), 0.034f, 0);
+    text(body, left, y + 0.100f, 0.034f, n.unread ? 0xEFEAF6FF : 0xB6ACC4FF);
 }
 
 void drawEmpty(const Store& store) {
@@ -451,7 +458,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     drawGradient(0.0f, 0.0f, 1.0f, 0.070f, 0xFF4FA82E, 0xFF2E8800, 0, 0.0f, 0.0f);
     drawRect(0.0f, 0.104f, 1.0f, 0.0015f, kHairline);
 
-    drawHeader(store);
+    if (!ui.settings) drawHeader(store);
     drawTabs(ui.tab);
 
     // The list.
@@ -520,7 +527,9 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     // whether or not it is the one the player is on. The selected row is the
     // one filled with the accent, and its text is dark for the same reason.
     if (ui.settings) {
-        drawRect(0.0f, 0.0f, 1.0f, 1.0f, 0x07040BE8);
+        // Opaque: the header behind a see-through sheet read as its own ghost
+        // text over the title.
+        drawRect(0.0f, 0.0f, 1.0f, 1.0f, 0x0A0612FF);
         text("Settings", kMargin, 0.052f, 0.044f, kText, 0, 2);
         drawRect(kMargin, 0.112f, kRight - kMargin, 0.002f, kHairline);
 
@@ -545,14 +554,18 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
             box(0.036f, y, 0.928f, kSettingsHeight, sel ? kAccent : 0x1A1226F7, 0.020f);
             outline(0.036f, y, 0.928f, kSettingsHeight, sel ? 0xFF6EAEFF : kHairline, 0.020f,
                     0.002f);
-            textIn(rows[i].label, kMargin + 0.016f, y, kSettingsHeight, 0.030f,
-                   sel ? 0x120A18FF : kText, 0, 2);
             const std::string value = rows[i].value ? rows[i].value : "";
+            constexpr float valueRight = 0.964f - 0.020f;
+            constexpr float labelX = kMargin + 0.016f;
+            const float labelRoom =
+                (std::max)(0.060f, valueRight - 0.150f - labelX);  // leave the value room
+            textIn(truncateToWidth(rows[i].label, labelRoom, 0.030f, 2), labelX, y,
+                   kSettingsHeight, 0.030f, sel ? 0x120A18FF : kText, 0, 2);
             if (!value.empty()) {
-                textRight(value, 0.944f - 0.016f, y, kSettingsHeight, 0.028f,
-                          sel ? 0x120A18FF : kDim, 2);
+                textRight(truncateToWidth(value, 0.140f, 0.028f, 2), valueRight, y,
+                          kSettingsHeight, 0.028f, sel ? 0x120A18FF : kDim, 2);
             } else {
-                textIn("\xE2\x80\xBA", 0.944f - 0.016f, y, kSettingsHeight, 0.030f,
+                textIn(">", valueRight, y, kSettingsHeight, 0.030f,
                        sel ? 0x120A18FF : kAccent, 2, 2);
             }
         }
