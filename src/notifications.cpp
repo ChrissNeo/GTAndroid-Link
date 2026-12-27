@@ -606,24 +606,39 @@ bool Store::poll() {
             for (const auto& n : added) popups_.push_back(n);
         }
 
-        // Longest id seen in the database. Anything at or below it that is no
-        // longer present was dismissed on the phone (or cleared in Phone Link),
-        // so it has to leave the list too. Ids above it are simply not written
-        // yet, so they stay. Nothing is pruned when the database holds no
-        // notifications at all, so a read that comes back empty by accident
-        // cannot empty the list.
-        int64_t newest = 0;
+        // What the database holds right now. A notification leaves this set
+        // when the phone dismisses it, or when it is cleared in Phone Link, and
+        // it has to leave the list with it.
+        //
+        // The key cannot be "below the newest row still in the database": when
+        // the phone dismisses the newest notification, the newest surviving row
+        // is older than it, so the dismissed one would look like one that has
+        // not been written yet and would never go. Instead an id is remembered
+        // once it has actually been seen in the database, and only such a
+        // remembered id is removed when it stops being there. A test
+        // notification, or one that is filtered out of the list, was never in
+        // that set and is never pruned by this.
         std::unordered_set<int64_t> live;
         live.reserve(found.size() * 2 + 8);
+        int64_t oldest = 0;
         for (const auto& n : found) {
             live.insert(n.id);
-            if (n.id > newest) newest = n.id;
+            if (n.id > 0 && (oldest == 0 || n.id < oldest)) oldest = n.id;
         }
+        for (int64_t id : live) dbSeen_.insert(id);
+
+        // The query stops at 200 rows, so when it comes back full the oldest
+        // rows may be missing and anything at or below them may still be in the
+        // database. Only rows above that cut are judged.
+        const bool wholeTable = found.size() < 200;
         const size_t before = items_.size();
         items_.erase(std::remove_if(items_.begin(), items_.end(),
                                     [&](const Notif& n) {
-                                        return n.id > 0 && n.id <= newest &&
-                                               live.find(n.id) == live.end();
+                                        if (n.id <= 0) return false;
+                                        if (dbSeen_.find(n.id) == dbSeen_.end()) return false;
+                                        if (live.find(n.id) != live.end()) return false;
+                                        if (!wholeTable && oldest > 0 && n.id <= oldest) return false;
+                                        return true;
                                     }),
                      items_.end());
         if (items_.size() != before) {
@@ -644,6 +659,11 @@ bool Store::poll() {
             items_.erase(items_.begin() + (std::min)(keep, items_.size()), items_.end());
         }
 
+        if (dbSeen_.size() > 4000) {
+            std::unordered_set<int64_t> keep;
+            for (const auto& n : items_) keep.insert(n.id);
+            dbSeen_.swap(keep);
+        }
         if (seen_.size() > 4000) {
             std::unordered_set<int64_t> keep;
             for (const auto& n : items_) keep.insert(n.id);

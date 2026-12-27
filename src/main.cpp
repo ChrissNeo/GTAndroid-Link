@@ -752,7 +752,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.1.6 starting");
+    vlog("GTAndroid Link 1.2.0 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);
@@ -971,10 +971,10 @@ void scriptMain() {
                         const float gap = 0.014f;
                         bool acted = false;
                         if (mouse.y >= kTabY && mouse.y < kTabY + kTabH &&
-                            mouse.x >= 0.050f && mouse.x <= 0.950f) {
+                            mouse.x >= 0.062f && mouse.x <= 0.930f) {
                             const float tabW =
-                                (0.950f - 0.050f - gap * (float)(kTabs - 1)) / (float)kTabs;
-                            const int tab = (int)((mouse.x - 0.050f) / (tabW + gap));
+                                (0.930f - 0.062f - gap * (float)(kTabs - 1)) / (float)kTabs;
+                            const int tab = (int)((mouse.x - 0.062f) / (tabW + gap));
                             if (tab >= 0 && tab < kTabs) {
                                 g_ui.tab = tab;
                                 g_ui.selected = 0;

@@ -2,14 +2,14 @@
   "schemaVersion": 1,
   "id": "chrissneo.gtandroidlink",
   "name": "GTAndroid Link",
-  "version": "1.1.6",
+  "version": "1.2.0",
   "author": "ChrissNeo",
-  "description": "Windows Phone Link notifications on the in-game GTA VI phone, with notification cards and best-effort replies.",
+  "description": "Your Android phone's notifications inside GTA 6 (GTA VI): the in-game phone gets a GTAndroid Link app for Windows Phone Link messages, with read and dismiss that follow the phone, the game's own message card, and a best-effort reply.",
   "game": "gtavi",
   "gameVersion": "1.0.2.1",
   "category": "Gameplay & UI",
   "repository": "https://github.com/ChrissNeo/GTAndroid-Link",
-  "releaseAsset": "GTAndroidLink-1.1.6.zip",
+  "releaseAsset": "GTAndroidLink-1.2.0.zip",
   "installTarget": "vodka-mods",
   "files": [
     "GTAndroidLink.asi"
