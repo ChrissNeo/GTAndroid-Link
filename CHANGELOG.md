@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.2.2 - old notifications stay gone, and each one appears once
+
+This version is about where notifications come from, not about how they look.
+The previous one guessed; this one follows how Windows actually stores them.
+
+- **A notification is shown once, whatever its row id does.** Windows replaces a
+  notification's row in place when an app updates it, which gives the same
+  message a new row id. The reader used that id, or the column id when that did
+  not read as a number, so one message could arrive again as a second entry. A
+  notification is now also identified by what it says and when it arrived, and
+  the same words at the same time are never listed twice.
+- **What has gone does not come back.** A notification that was dropped because
+  it was no longer in the database is remembered for the rest of the session. A
+  later read that still happens to hold the row can no longer put it back, which
+  is how the list used to refill with the same old ones.
+- **An empty read is not proof that everything is gone.** Dismissal is read from
+  the notification being absent from the database, and absence now only counts
+  when the read actually returned something.
+- **A read that could not include the write-ahead log is not used.** The newest
+  changes to the database, deletions included, can live in that log beside it.
+  When the copy taken for reading did not manage to include it, the older main
+  file used to be read instead, which showed notifications that had already been
+  dismissed. The database is then read in place, where SQLite applies the log.
+- **Expired notifications are skipped.** A toast carries the time it expires;
+  Windows keeps expired ones around until it cleans up. Those are exactly the
+  messages that were already shown and lost, so they are no longer put on the
+  phone.
+
+Sources for how the database behaves: the
+[wpndatabase.db schema reference](https://www.windowsnotificationparser.com/en/blog/wpndatabase-schema-tables-explained)
+covers the notification table, its columns, replacing a notification in place,
+and the fact that a dismissed notification is deleted from it.
+
 ## 1.2.1 - text that stays inside the screen, and a message you can open
 
 - **Nothing runs off the right edge any more, and this is the real cause.** The

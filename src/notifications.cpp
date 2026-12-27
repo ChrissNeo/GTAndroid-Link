@@ -124,7 +124,7 @@ std::string colAnyText(void* st, int i) {
 struct Schema {
     std::vector<std::string> names;
     int rowid = -1, id = -1, handler = -1, notificationType = -1, primary = -1, secondary = -1;
-    int payload = -1, arrival = -1, time = -1;
+    int payload = -1, arrival = -1, time = -1, expiry = -1;
     std::vector<int> texts;
 
     int find(const char* want) const {
@@ -158,6 +158,7 @@ bool readSchema(void* st, Schema& out) {
     out.notificationType = out.find("n_type");
     if (out.notificationType < 0) out.notificationType = out.find("type");
     out.payload = out.find("payload");
+    out.expiry = out.find("expirytime");
     out.arrival = out.find("arrivaltime");
     if (out.arrival < 0) out.arrival = out.find("timecreated");
     if (out.arrival < 0) out.arrival = out.find("created");
@@ -184,6 +185,21 @@ int64_t normalizeTime(int64_t v) {
     if (v > 1000000000000LL) return v / 1000LL;                                    // milliseconds
     if (v > 1000000LL) return v;                                                     // seconds
     return 0;
+}
+
+// What a notification says, as one number. Rows are replaced in place when an
+// app updates one, which changes the row id but not the words, and an id that
+// does not read as a number falls back to the row id: either way the same
+// message arrived twice. The words plus the arrival time tell them apart.
+uint64_t fingerprintOf(const Notif& n) {
+    uint64_t h = 1469598103934665603ull;
+    const std::string parts = n.app + "\x1f" + n.title + "\x1f" + n.body + "\x1f" +
+                              std::to_string((long long)n.created);
+    for (unsigned char c : parts) {
+        h ^= (uint64_t)c;
+        h *= 1099511628211ull;
+    }
+    return h;
 }
 
 std::string appName(const std::string& primary, const std::string& secondary, const std::string& text) {
@@ -381,7 +397,19 @@ bool Store::poll() {
     const std::wstring dir = tempDir() + L"GTAndroidLink";
     CreateDirectoryW(dir.c_str(), nullptr);
     const std::wstring tmp = dir + L"\\wpndatabase.db";
-    const bool copied = copyDatabase(live, tmp);
+    bool copied = copyDatabase(live, tmp);
+    if (copied) {
+        // The write-ahead log is where the newest changes live, dismissals
+        // included. If it could not be taken along, the copy is an older
+        // picture of the list and reading it puts dismissed notifications
+        // back. The live file is read instead, where SQLite applies the log.
+        const DWORD srcLog = GetFileAttributesW((live + L"-wal").c_str());
+        const DWORD dstLog = GetFileAttributesW((tmp + L"-wal").c_str());
+        if (srcLog != INVALID_FILE_ATTRIBUTES && dstLog == INVALID_FILE_ATTRIBUTES) {
+            vlog("the notification log could not be copied, reading it in place");
+            copied = false;
+        }
+    }
     if (copied) use = tmp;
 
     void* db = nullptr;
@@ -510,6 +538,14 @@ bool Store::poll() {
         if (!notificationType.empty() && !containsI(notificationType, "toast")) continue;
         if (lines.empty()) continue;
 
+        // A toast that Windows has expired is one the player has already been
+        // shown and lost; the database keeps it until Windows cleans up, so
+        // reading it again is what put months-old messages back on the phone.
+        if (schema.expiry >= 0) {
+            const int64_t expires = normalizeTime(g_sql.column_int64(st, schema.expiry));
+            if (expires > 0 && expires < nowSec() - 60) continue;
+        }
+
         const bool phoneLink = looksLikePhoneLink(primary, secondary) ||
                                containsI(payload, "yourphone") || containsI(payload, "crossdevice");
         if (phoneLink) foundPhoneLink = true;
@@ -593,7 +629,9 @@ bool Store::poll() {
         phoneLinkHandler_ = phoneLinkHandler_ || foundPhoneLinkHandler;
         phoneLinkProcess_ = phoneLinkProcess;
         for (auto& n : found) {
+            if (gone_.find(n.id) != gone_.end()) continue;  // decided gone already
             if (!seen_.insert(n.id).second) continue;
+            if (!footprints_.insert(fingerprintOf(n)).second) continue;  // same message already
             n.seen = nowSec();
             n.unread = !first_;
             items_.push_back(n);
@@ -631,16 +669,24 @@ bool Store::poll() {
         // rows may be missing and anything at or below them may still be in the
         // database. Only rows above that cut are judged.
         const bool wholeTable = found.size() < 200;
+        const bool readWasReal = !found.empty();  // an empty read proves nothing
         const size_t before = items_.size();
+        std::vector<int64_t> removed;
         items_.erase(std::remove_if(items_.begin(), items_.end(),
                                     [&](const Notif& n) {
+                                        if (!readWasReal) return false;
                                         if (n.id <= 0) return false;
                                         if (dbSeen_.find(n.id) == dbSeen_.end()) return false;
                                         if (live.find(n.id) != live.end()) return false;
                                         if (!wholeTable && oldest > 0 && n.id <= oldest) return false;
+                                        removed.push_back(n.id);
                                         return true;
                                     }),
                      items_.end());
+        // Remembered as gone for as long as the game runs. Without this a later
+        // read that still holds the row puts the notification back, which is
+        // what made the list fill with the same old ones over and over.
+        for (int64_t id : removed) gone_.insert(id);
         if (items_.size() != before) {
             std::unordered_set<int64_t> kept;
             kept.reserve(items_.size() * 2 + 8);
