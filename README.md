@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/GTAndroidLink-icon.svg" width="128" alt="GTAndroid Link icon" />
+</p>
+
 # GTAndroid Link
 
 Windows notifications on the in-game phone in GTA VI, shown the way the game
@@ -14,7 +18,7 @@ It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
 under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
 game files.
 
-## What's new in 1.1.2
+## What's new in 1.1.3
 
 - **The category in the notification.** A card now reads
   `WhatsApp — John: See you at 8?`: the phone app that sent it as the sender,
@@ -33,16 +37,17 @@ game files.
   with the signal icon and the coloured dot, tab pills, a scroll bar, and the
   message page the phone opens on.
 - **Mark as read.** `M` (or `X` / Square on a pad) marks the selected
-  notification read; replying marks it read too; the settings sheet and the
-  ViceMenu page keep *Mark all read*.
-- **Mouse, like the game's apps.** The wheel scrolls the list, the left button
-  confirms and the right button goes back.
-- **A settings sheet in the app.** Press `S` (or click the right stick, R3) in
-  the app: cards on/off, open-the-phone on/off, red dot, notifications from,
-  reply mode, mark all read, refresh.
-- The tile's icon is the game's grey placeholder again (the Messages picture
-  could come out blank on some builds); `[general] icon` can still try
-  `messages` or `camera`.
+  notification read, opening its in-game text card marks it read too, and
+  replying marks it read. The settings sheet and ViceMenu page both offer
+  *Mark all read*, with feedback when there was nothing unread.
+- **Settings and mouse input.** The settings sheet supports the mouse wheel and
+  clicking a row, not just keyboard/controller selection. Manual refresh wakes
+  the database reader instead of doing SQLite work on the game thread.
+- **Notification-card handoff.** The app no longer clears its own phone layer
+  while ViceHook is showing the notification card. Selecting another phone
+  item or closing the phone returns control cleanly to the phone UI.
+
+
 
 ## What it does
 
@@ -79,30 +84,45 @@ game files.
 
 ## Download
 
-**Palm / ViceHook mod package** (`vicemod.json` and `asi/GTAndroidLink.asi`)
-and the manual zip, from whichever host is closer:
+**Use `GTAndroidLink-1.1.3.zip` for Palm, PortWatch and the ViceHook mod
+installer.** It is the mod-manager package: `vicemod.json` at the root and
+`asi/GTAndroidLink.asi` inside it.
 
-| Package | GitHub release | GitLab package registry |
+| Package | What it is | GitHub release |
 |---|---|---|
-| GTAndroidLink-1.1.2.zip (Palm format) | [download](https://github.com/ChrissNeo/GTAndoid-Link/releases/download/v1.1.2/GTAndroidLink-1.1.2.zip) | [download](https://gitlab.com/api/v4/projects/90771618/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2.zip) |
-| GTAndroidLink-1.1.2-manual.zip | [download](https://github.com/ChrissNeo/GTAndoid-Link/releases/download/v1.1.2/GTAndroidLink-1.1.2-manual.zip) | [download](https://gitlab.com/api/v4/projects/90771618/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2-manual.zip) |
+| `GTAndroidLink-1.1.3.zip` | **Mod-manager / ViceHook package. Use this for Palm.** | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.3/GTAndroidLink-1.1.3.zip) |
+| `GTAndroidLink-1.1.3-manual.zip` | Copy the plugin and its INI files into a mods folder yourself. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.3/GTAndroidLink-1.1.3-manual.zip) |
+| `GTAndroidLink-1.1.3-phone-icon.zip` | Optional rounded in-game tile icon for vicerpf. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.3/GTAndroidLink-1.1.3-phone-icon.zip) |
 
-The Palm-format zip goes in with ViceHook's installer:
+Install the **standard mod-manager ZIP** with ViceHook's installer:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.2.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.3.zip
 ```
 
-The manual zip holds `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini`,
-`GTAndroidLink.ini` and `install.bat`, for copying into a mods folder by hand.
-The source is in this repository (`src/`, `tools/` and the build scripts), and
-each build also lands in the CI run as an artifact.
+The manual ZIP contains `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini`,
+`GTAndroidLink.ini` and `install.bat`. It is for manual installation, not
+the Palm package.
+
+### Listing it in Palm's PortWatch source
+
+Palm reads PortWatch VI's published catalogue; a metadata file in this
+repository does not register a mod. To request a listing, submit the public
+repository or release URL, the mod version, the tested game/runner build and
+reproducible test notes through the [PortWatch Mods page](https://portwatchvi.com/mods).
+The [Creator Desk](https://portwatchvi.com/creators) handles corrections and
+updates to an existing listing. PortWatch reviews and publishes catalogue
+changes; Palm then picks up the listing from its public feed.
+
+Until the listing is published, add this GitHub repository as a source in Palm
+or install the standard ZIP directly.
+
 
 ## Install
 
 ### Upgrading from an older version
 
-Take the old `GTAndroidLink.asi` (or the ViceSocial files) out of the mods
+Take the old `GTAndroidLink.asi` (or the previous GTAndroid Link files) out of the mods
 folder first. `GTAndroidLink.ini` keeps your changes; the new keys
 (`open_phone`, `icon`) are added with their defaults when missing.
 
@@ -124,23 +144,25 @@ folder first. `GTAndroidLink.ini` keeps your changes; the new keys
 
 ### With ViceHook's installer
 
-The zip `GTAndroidLink-1.1.2.zip` is a ViceHook mod package. Put it in with:
+The zip `GTAndroidLink-1.1.3.zip` is a ViceHook mod package. Put it in with:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.2.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.3.zip
 ```
 
 That copies `GTAndroidLink.asi` into every mods folder the installer finds. The
 plugin writes its own `GTAndroidLink.ini` beside itself.
 
-### Palm or another mod manager
+### Palm and other mod managers
 
-The package uses ViceHook's standard `vicemod.json` format, the same one VODKA's
-launcher reads for mod profiles. If your manager imports zips, use
-`GTAndroidLink-1.1.2.zip`. If it scans the mods folder, use
-`GTAndroidLink-1.1.2-manual.zip` and extract it there. Palm's own manifest format
-is not publicly documented; if it expects something else, open an issue with its
-format and the package can be adapted.
+Use `GTAndroidLink-1.1.3.zip`, the standard mod-manager package. Do **not**
+use the `-manual.zip` for Palm; that archive is deliberately laid out for a
+person to copy files into a mods folder.
+
+See [Listing it in Palm's PortWatch source](#listing-it-in-palms-portwatch-source)
+for the actual submission route. Palm reads the central published catalogue,
+not files named inside this repository.
+
 
 ## Phone Link setup
 
@@ -177,11 +199,13 @@ it shows in the Windows notification centre. The mod reads the same list.
 | Input | Action |
 |---|---|
 | Wheel | Move the selection up and down |
-| Left click | Confirm (open the reply box; in it, send) |
-| Right click | Back (close the reply box, then leave the app) |
+| Left click on a settings row | Select and activate that setting |
+| Left click in the notification list | Confirm the selected row (open reply) |
+| Right click | Back (close the sheet or reply box, then leave the app) |
 
-The clicks work on the selection, as the game's own phone apps take them; the
-card under the pointer is not picked out.
+The notification list uses the current keyboard/controller selection. In the
+settings sheet, clicking a row selects and activates that row.
+
 
 ### DualSense and Xbox controller
 
@@ -208,9 +232,12 @@ When a notification arrives the game's own text-message card comes up - the
 same card an SMS shows, with the game's stock contact picture - reading
 `WhatsApp` and `John: See you at 8?`, and the phone opens in the player's hand
 on a page with the whole message (`open_phone=1`, as the game does for its own
-texts). Press the phone key to put it away. If the game refuses the card (the
-HUD can be busy), the message is shown as a corner notice instead, and
-`GTAndroidLink.log` says which happened.
+texts). Opening the card marks that notification read in GTAndroid Link.
+Choose another phone item or close the phone to return to the phone UI. The
+plugin leaves the card-owned layer alone while it is displayed. If the game
+refuses the card (the HUD can be busy), the message is shown as a corner notice
+instead, and `GTAndroidLink.log` says which happened.
+
 
 ## The status line
 
@@ -272,7 +299,7 @@ and the ViceMenu page change the same switches):
 | general | popups | 1 | Show the game's text-message card when a notification arrives |
 | general | open_phone | 1 | Open the phone on the message, as the game does for an SMS |
 | general | badge | 1 | Red dot on the tile |
-| general | icon | default | The tile's picture: `default`, `messages` or `camera` |
+| general | icon | default | The tile's picture: `default`, `messages`, `camera` or `custom` |
 | filter | source | 1 | 0 Phone Link only, 1 Phone Link + WhatsApp/Instagram, 2 all toasts |
 | filter | whatsapp | 1 | Show WhatsApp |
 | filter | instagram | 1 | Show Instagram |
@@ -281,7 +308,23 @@ and the ViceMenu page change the same switches):
 | reply | open_center | 1 | Open the notification centre when no toast is on screen |
 | debug | dump | 0 | Log the database's columns and a few rows |
 
-The game reads the file again about a second after you save it.
+The game reads the file again about a second after you save it. The read state
+is local to this plugin session: marking a message read updates the in-game
+list and tile badge, but does not dismiss the Windows notification or change
+Phone Link's read state.
+
+To use the rounded GTAndroid Link tile artwork, install the separate
+`GTAndroidLink-1.1.3-phone-icon.zip` with vicerpf (and its mod loader). For
+example, from the folder containing the downloaded ZIP:
+
+```bat
+vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.1.3-phone-icon.zip --mods "C:\path\to\your\mods"
+```
+
+Replace the game and mods paths with your own. Then set `icon=custom` in this
+INI and restart the game. The optional icon package
+adds a new phone texture; it does not replace the game's shared placeholder
+icon used by other apps.
 
 ## Troubleshooting
 
@@ -356,17 +399,19 @@ That needs CMake and Visual Studio 2022 (x64). Or with Zig on any platform:
 ./build.sh
 ```
 
-CI builds every push to `main` - GitHub Actions publishes the zips to the
-[releases page](https://github.com/ChrissNeo/GTAndoid-Link/releases), GitLab's
-pipeline to its Package Registry - and `tools/get-sdk.sh` fetches the ViceHook
-SDK, so no Visual Studio is needed.
+CI builds pushes to `main` and pull requests. GitHub Actions publishes the
+mod-manager, manual, optional phone-icon and source zips when a new version is
+pushed to `main`; pull requests are built and packaged without creating a
+release. `tools/get-sdk.sh` fetches the ViceHook SDK, so no Visual Studio is
+needed.
+
 
 ## Contributors
 
 - **[ChrissNeo](https://github.com/ChrissNeo)** - project owner, testing,
   requirements, releases.
-- **Z.ai's GLM assistant** - the initial plugin code (as ViceSocial), the
-  rename to GTAndroid Link, the CI and this 1.1.2 build.
+- **Z.ai's GLM assistant** - the initial plugin code, the
+  rename to GTAndroid Link, the CI and this 1.1.3 build.
 
 ## License
 

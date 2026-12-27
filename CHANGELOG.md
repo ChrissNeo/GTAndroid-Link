@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.1.3 - the phone-screen and settings fixes
+
+- Fixed the notification-card handoff. The plugin no longer calls
+  `phoneScreenShow(0)` while a ViceHook text card owns the phone screen; that
+  call could remove the card page itself. Selecting another phone item or
+  closing the phone now returns to the appropriate app screen.
+- Opening a notification card marks its matching in-app notification read.
+  Manual mark-read actions now show feedback, and the badge is recalculated
+  immediately when its setting changes.
+- The settings sheet supports mouse-wheel navigation and clicking a row.
+- Manual refresh wakes the single database-reader worker instead of starting
+  a second SQLite poll on the game's script thread. Store polling and readiness
+  state are synchronized.
+- Added editable SVG artwork, the correct PortWatch listing instructions and
+  an optional vicerpf package for the in-game phone tile icon.
+
 ## 1.1.2 - the GitHub move
 
 - **The category in the notification.** A card now reads
@@ -40,7 +56,7 @@
 
 ## 1.0.1 - the rename (GitLab)
 
-- Renamed from ViceSocial to **GTAndroid Link** (new app id, new file names).
+- Renamed to **GTAndroid Link** (new app id, new file names) (new app id, new file names).
 - **Fixed the missing notifications.** The reader looked for `Text1..N`
   columns in the `Notification` table; Windows keeps a toast's text in
   `Notification.Payload` (the toast's XML) and its app id in
@@ -54,7 +70,7 @@
 - DualSense and Xbox controller support, with an on-screen keyboard for
   replies.
 
-## 1.0.0 - ViceSocial (GitLab)
+## 1.0.0 - initial GitLab release
 
 - The first release: Windows/Phone Link notifications on the in-game phone, a
   best-effort reply through the toast's own Reply box, tabs for All /

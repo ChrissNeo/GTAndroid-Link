@@ -4,3 +4,6 @@ SDK/
 build/
 GTAndroidLink.asi
 *.log
+
+# Generated release packages
+dist/

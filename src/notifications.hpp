@@ -54,8 +54,8 @@ public:
 
     std::vector<Notif> snapshot() const;
     size_t unread() const;
-    void markAllRead();
-    void markRead(int64_t id);
+    bool markAllRead();
+    bool markRead(int64_t id);
     void markReplied(int64_t id);
     void addTest();
 
@@ -64,7 +64,7 @@ public:
     std::vector<Notif> takePopups();
 
     uint64_t version() const;
-    bool ready() const { return ready_; }
+    bool ready() const;
     std::string lastError() const;
     LinkStatus status() const;
 
@@ -72,6 +72,7 @@ private:
     void setError(const std::string& error);
 
     mutable std::mutex m_;
+    std::mutex pollMutex_;
     FilterCfg cfg_;
     std::vector<Notif> items_;  // newest first
     std::unordered_set<int64_t> seen_;

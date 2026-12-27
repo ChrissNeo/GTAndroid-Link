@@ -12,7 +12,7 @@ base="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/gtandroidlink/
 published=0
 
 for f in dist/GTAndroidLink-"$ver".zip dist/GTAndroidLink-"$ver"-manual.zip \
-         dist/GTAndroidLink-"$ver"-source.zip; do
+         dist/GTAndroidLink-"$ver"-phone-icon.zip dist/GTAndroidLink-"$ver"-source.zip; do
     [ -f "$f" ] || { echo "missing $f (build job didn't run first?)" >&2; exit 1; }
     name="$(basename "$f")"
     code="$(curl -s -o /dev/null -w '%{http_code}' --retry 3 \
