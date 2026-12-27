@@ -1,0 +1,10 @@
+{
+  "id": "gtandroidlink",
+  "name": "GTAndroid Link",
+  "version": "1.1.2",
+  "author": "GTAndroid Link contributors",
+  "game_build": "1.0.2.1",
+  "needs": {
+    "vicehook": "0.35.0"
+  }
+}

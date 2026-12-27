@@ -1,0 +1,64 @@
+# GTAndroidLink CI: builds the plugin (GitLab runners compile it from source),
+# packages the zips, and publishes them to the Package Registry.
+#
+# - Every push to main builds and keeps the artifacts for 90 days
+#   (download them from the pipeline page:  Jobs > build > Download).
+# - The publish job on main is manual: press the play button in
+#   CI/CD > Pipelines to push the zips into Deploy > Package Registry.
+# - Pushing a tag like v1.0.1 publishes automatically and creates a Release
+#   whose asset links point at the Package Registry.
+
+stages: [build, publish]
+
+build:
+  stage: build
+  image: ubuntu:24.04
+  before_script:
+    - apt-get update -qq
+    - DEBIAN_FRONTEND=noninteractive apt-get install -y -qq zip unzip curl python3-pip >/dev/null
+    - python3 -m pip install --break-system-packages --quiet ziglang==0.17.1
+    - ./tools/get-sdk.sh
+  script:
+    - ./build.sh
+    - ./tools/make-dist.sh
+  artifacts:
+    name: gtandroidlink-$CI_COMMIT_REF_SLUG-$CI_COMMIT_SHORT_SHA
+    paths:
+      - GTAndroidLink/
+      - dist/
+    expire_in: 90 days
+
+publish:
+  stage: publish
+  image: curlimages/curl:8.11.1
+  needs: [build]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+      when: manual
+  script:
+    - sh tools/publish.sh
+
+release:
+  stage: publish
+  image: registry.gitlab.com/gitlab-org/release-cli:latest
+  needs: [build, publish]
+  rules:
+    - if: '$CI_COMMIT_TAG =~ /^v\d+\.\d+\.\d+/'
+  script:
+    - echo "Creating the release"
+  release:
+    tag_name: '$CI_COMMIT_TAG'
+    name: 'GTAndroidLink $CI_COMMIT_TAG'
+    description: 'Windows/Phone Link notifications on the in-game phone. GTAndroidLink-1.1.2-manual.zip holds the plugin; GTAndroidLink-1.1.2.zip is the ViceHook mod package. See the README.'
+    assets:
+      links:
+        - name: 'GTAndroidLink mod package (ViceHook install)'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2.zip'
+          link_type: package
+        - name: 'GTAndroidLink manual install zip'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2-manual.zip'
+          link_type: package
+        - name: 'GTAndroidLink source zip'
+          url: '$CI_API_V4_URL/projects/$CI_PROJECT_ID/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2-source.zip'
+          link_type: other

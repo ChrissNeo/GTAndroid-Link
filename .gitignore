@@ -1,0 +1,6 @@
+# Fetched by tools/get-sdk.sh (from a ViceHook release)
+SDK/
+# Built by build.bat or build.sh
+build/
+GTAndroidLink.asi
+*.log

@@ -1,2 +1,375 @@
-# GTAndoid-Link
-Receive in-game phone notifications on latest Vodka in-game phone from you smartphone via Windows' Phone Link.
+# GTAndroid Link
+
+Windows notifications on the in-game phone in GTA VI, shown the way the game
+shows a text message, with a best-effort reply.
+
+GTAndroid Link adds a **GTAndroid Link** app to the in-game phone. It reads the
+notifications Windows already has (the ones Phone Link mirrors from your Android
+phone), shows them in the app, puts a red dot on the tile when something is
+unread, posts each one as the game's own text-message card and brings the phone
+up in the player's hand with the message on it, and lets you answer from the
+game.
+
+It is a ViceHook plugin for the Xbox Series build of GTA VI (1.0.2.1) running
+under VODKA 0.9.2, larp, darner or another compatibility layer. It changes no
+game files.
+
+## What's new in 1.1.2
+
+- **The category in the notification.** A card now reads
+  `WhatsApp — John: See you at 8?`: the phone app that sent it as the sender,
+  and `Sender: message` as the text. Phone Link toasts (WhatsApp, Messages,
+  SMS, ...) always have their phone app peeled off as the category.
+- **The reply goes to the right conversation.** The reply box and its Send
+  button are now looked for inside the notification's own container, so no
+  other control is touched. In the notification centre the notification's
+  Reply button is clicked first to open the box, then the text is typed and
+  sent; if it cannot be, you get the clipboard, not a click somewhere else.
+- **Like an in-game SMS.** The notification is posted with the game's own
+  text-message card (with the game's stock contact picture) and the phone
+  opens in the player's hand with the message on its screen
+  (`[general] open_phone=1`, as the game does for its own texts).
+- **A modern look.** The app's screen was redrawn: rounded cards, a status bar
+  with the signal icon and the coloured dot, tab pills, a scroll bar, and the
+  message page the phone opens on.
+- **Mark as read.** `M` (or `X` / Square on a pad) marks the selected
+  notification read; replying marks it read too; the settings sheet and the
+  ViceMenu page keep *Mark all read*.
+- **Mouse, like the game's apps.** The wheel scrolls the list, the left button
+  confirms and the right button goes back.
+- **A settings sheet in the app.** Press `S` (or click the right stick, R3) in
+  the app: cards on/off, open-the-phone on/off, red dot, notifications from,
+  reply mode, mark all read, refresh.
+- The tile's icon is the game's grey placeholder again (the Messages picture
+  could come out blank on some builds); `[general] icon` can still try
+  `messages` or `camera`.
+
+## What it does
+
+- A **GTAndroid Link** tile on the phone's home screen, after the game's own apps.
+- Tabs for **All**, **WhatsApp**, **Instagram** and **Other**.
+- Category, sender, message preview and time for each notification, newest first.
+- The game's own **text-message card** when a notification arrives, with the
+  phone coming up on the message, as the game does for an SMS.
+- A red dot on the tile while there are unread notifications.
+- A **status line with a signal icon and a coloured dot**: Connected (green),
+  Not connected to the phone (amber), or Not connected to Windows Link (red).
+  When the link is not up, the reason is shown in the app and written to
+  `GTAndroidLink.log`.
+- A reply box: type in the phone, press Enter, and the mod answers through the
+  notification's own Reply box (see [Replying](#replying)).
+- **DualSense and Xbox controller support**: navigate the app, open a reply and
+  type on an on-screen keyboard with the d-pad or the left stick (see
+  [Controls](#controls)).
+- **Mouse support**, like the game's own apps: wheel, click, right click.
+- A ViceMenu page (**ViceMenu > Plugins > GTAndroid Link**) with the status, a
+  test card, a test notification and the settings.
+
+## Requirements
+
+- GTA VI, Xbox Series build **1.0.2.1**, running under **VODKA 0.9.2** or another
+  ViceHook-compatible layer.
+- **ViceHook 0.35.0 or newer** in the same mods folder. VODKA loads it from there.
+  Get it from <https://github.com/0x000NULL/vicehook/releases>.
+- **Phone Link** on Windows, linked to your Android phone, with notifications and
+  banners turned on.
+- Windows 10 or 11. The mod reads Windows' own notification database
+  (`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`) through
+  `winsqlite3.dll`, which Windows ships. No Android app is needed.
+
+## Download
+
+**Palm / ViceHook mod package** (`vicemod.json` and `asi/GTAndroidLink.asi`)
+and the manual zip, from whichever host is closer:
+
+| Package | GitHub release | GitLab package registry |
+|---|---|---|
+| GTAndroidLink-1.1.2.zip (Palm format) | [download](https://github.com/ChrissNeo/GTAndoid-Link/releases/download/v1.1.2/GTAndroidLink-1.1.2.zip) | [download](https://gitlab.com/api/v4/projects/90771618/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2.zip) |
+| GTAndroidLink-1.1.2-manual.zip | [download](https://github.com/ChrissNeo/GTAndoid-Link/releases/download/v1.1.2/GTAndroidLink-1.1.2-manual.zip) | [download](https://gitlab.com/api/v4/projects/90771618/packages/generic/gtandroidlink/1.1.2/GTAndroidLink-1.1.2-manual.zip) |
+
+The Palm-format zip goes in with ViceHook's installer:
+
+```bat
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.2.zip
+```
+
+The manual zip holds `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini`,
+`GTAndroidLink.ini` and `install.bat`, for copying into a mods folder by hand.
+The source is in this repository (`src/`, `tools/` and the build scripts), and
+each build also lands in the CI run as an artifact.
+
+## Install
+
+### Upgrading from an older version
+
+Take the old `GTAndroidLink.asi` (or the ViceSocial files) out of the mods
+folder first. `GTAndroidLink.ini` keeps your changes; the new keys
+(`open_phone`, `icon`) are added with their defaults when missing.
+
+### With VODKA
+
+1. Close the game.
+2. Find VODKA's mods folder: the `mods` folder next to `vodka.exe`, or
+   `%LOCALAPPDATA%\VODKA\mods`.
+3. Make sure `ViceHook.dll` is in it (ViceHook's own `install.bat` puts it there).
+4. Copy `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini` and `GTAndroidLink.ini`
+   into that mods folder. You can drag the folder onto `install.bat`, or run it
+   and give the path:
+
+   ```bat
+   install.bat "%LOCALAPPDATA%\VODKA\mods"
+   ```
+
+5. Start the game, open the phone and choose **GTAndroid Link**.
+
+### With ViceHook's installer
+
+The zip `GTAndroidLink-1.1.2.zip` is a ViceHook mod package. Put it in with:
+
+```bat
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.2.zip
+```
+
+That copies `GTAndroidLink.asi` into every mods folder the installer finds. The
+plugin writes its own `GTAndroidLink.ini` beside itself.
+
+### Palm or another mod manager
+
+The package uses ViceHook's standard `vicemod.json` format, the same one VODKA's
+launcher reads for mod profiles. If your manager imports zips, use
+`GTAndroidLink-1.1.2.zip`. If it scans the mods folder, use
+`GTAndroidLink-1.1.2-manual.zip` and extract it there. Palm's own manifest format
+is not publicly documented; if it expects something else, open an issue with its
+format and the package can be adapted.
+
+## Phone Link setup
+
+1. On the phone, install **Link to Windows** from the Play Store and link the
+   phone in the Windows **Phone Link** app.
+2. In Phone Link on Windows: **Settings > Features > Notifications** and turn
+   notifications on. Turn on **Show notification banners** so they also appear as
+   Windows toasts.
+3. On the phone, **Settings > Notifications > WhatsApp** (and Instagram) and allow
+   notifications. In Phone Link's notification settings, make sure the apps are
+   not turned off.
+4. Turn off **Do not disturb** / Focus assist while you play, or Windows will not
+   show the banners the mod reads.
+
+If a notification never appears, send one while the game is closed and check that
+it shows in the Windows notification centre. The mod reads the same list.
+
+## Controls
+
+### Keyboard
+
+| Key | Action |
+|---|---|
+| Up / Down | Select a notification |
+| Left / Right or Tab | Change tab |
+| PageUp / PageDown | Scroll the list |
+| Enter | Open the reply box |
+| M | Mark the selected notification read |
+| S | Open the settings sheet |
+| Esc | Close the sheet or the reply box, then leave the app |
+
+### Mouse (as the game's own apps take it)
+
+| Input | Action |
+|---|---|
+| Wheel | Move the selection up and down |
+| Left click | Confirm (open the reply box; in it, send) |
+| Right click | Back (close the reply box, then leave the app) |
+
+The clicks work on the selection, as the game's own phone apps take them; the
+card under the pointer is not picked out.
+
+### DualSense and Xbox controller
+
+The app takes the pad while it is up, so the game's own phone navigation does
+not also react.
+
+| Button | Action |
+|---|---|
+| D-pad or left stick | Move the selection; in the reply box, move on the keyboard |
+| A / Cross | Open the reply box; in it, type the focused key |
+| B / Circle | Leave the app; in the reply box, backspace |
+| X / Square | Mark the selected notification read; in the reply box, send |
+| Y / Triangle | Read the notification database again; in the reply box, a space |
+| LB / RB or L1 / R1 | Change tab |
+| Right stick click (R3) | Open the settings sheet |
+
+The reply box shows an on-screen keyboard when it was opened with a pad: three
+rows of letters and a row with **space**, **backspace**, **send** and **close**.
+Move with the d-pad or the left stick and press A / Cross.
+
+## The notification card
+
+When a notification arrives the game's own text-message card comes up - the
+same card an SMS shows, with the game's stock contact picture - reading
+`WhatsApp` and `John: See you at 8?`, and the phone opens in the player's hand
+on a page with the whole message (`open_phone=1`, as the game does for its own
+texts). Press the phone key to put it away. If the game refuses the card (the
+HUD can be busy), the message is shown as a corner notice instead, and
+`GTAndroidLink.log` says which happened.
+
+## The status line
+
+The top of the app shows a signal icon (four bars), a coloured dot and one of:
+
+| Status | Meaning |
+|---|---|
+| **Connected** (green) | Phone Link is linked to a phone and the notification database is read. "Waiting for the first notification" means no message has arrived yet. |
+| **Not connected to the phone** (amber) | Phone Link is running, but no Android phone is linked to it. Link the phone in Phone Link and turn its notifications on. |
+| **Not connected to Windows Link** (red) | Phone Link is not running on Windows, or the notification database could not be read. The reason is shown in the app and written to `GTAndroidLink.log`. |
+
+The log is beside the plugin, in the mods folder (`GTAndroidLink.log`). It also
+lists the columns the notification database has and every notification the mod
+reads, which helps when Windows changes the database.
+
+## Replying
+
+Windows has no API that lets one program answer another program's notification.
+The mod uses **UI Automation** to find the notification's own Reply box, put the
+text in it and press its Send button. The search is scoped to the notification
+whose text matches, so nothing around it is touched:
+
+- On the toast: the box is filled and its Send pressed.
+- In the notification centre (when the toast is gone and `open_center=1`): the
+  notification's own **Reply** button is pressed first to open the box, then the
+  text is typed and sent. Without a Send button the box takes an Enter, as
+  typing in it by hand would.
+- If no reply box is found, the text goes to the clipboard and the status line
+  says so.
+
+`reply.mode` in `GTAndroidLink.ini`:
+
+| Value | Meaning |
+|---|---|
+| `0` | Auto: the toast on screen, then the notification centre if `open_center=1`, then the clipboard |
+| `1` | Toast only |
+| `2` | Clipboard only |
+| `3` | Off |
+
+Limits:
+
+- The reply box has to exist. Apps whose notifications do not support direct reply
+  cannot be answered; the mod copies the text instead.
+- A toast is only on screen for a few seconds; after that the notification
+  centre is used for about a second.
+- A Microsoft or Phone Link update can change the notification's UI and break
+  the automation until the mod is updated. Receiving notifications does not
+  depend on it.
+
+## Settings
+
+`GTAndroidLink.ini`, beside `GTAndroidLink.asi` (the settings sheet in the app
+and the ViceMenu page change the same switches):
+
+| Section | Key | Default | Meaning |
+|---|---|---|---|
+| general | poll_ms | 1500 | How often to read the notification database |
+| general | max_items | 60 | Notifications kept in the app |
+| general | popups | 1 | Show the game's text-message card when a notification arrives |
+| general | open_phone | 1 | Open the phone on the message, as the game does for an SMS |
+| general | badge | 1 | Red dot on the tile |
+| general | icon | default | The tile's picture: `default`, `messages` or `camera` |
+| filter | source | 1 | 0 Phone Link only, 1 Phone Link + WhatsApp/Instagram, 2 all toasts |
+| filter | whatsapp | 1 | Show WhatsApp |
+| filter | instagram | 1 | Show Instagram |
+| filter | other | 1 | Show everything else |
+| reply | mode | 0 | 0 auto, 1 toast, 2 clipboard, 3 off |
+| reply | open_center | 1 | Open the notification centre when no toast is on screen |
+| debug | dump | 0 | Log the database's columns and a few rows |
+
+The game reads the file again about a second after you save it.
+
+## Troubleshooting
+
+**The status says "Not connected to Windows Link".** Look at the reason under the
+status and at `GTAndroidLink.log`. "Phone Link is not running on Windows" means
+`PhoneExperienceHost.exe` is not running: start the Phone Link app. A database
+error means the mod could not read
+`%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`; the log has the
+exact message.
+
+**The status says "Not connected to the phone".** Phone Link is running, but its
+handler is not in the notification database, so no Android phone is linked. Link
+the phone in Phone Link, turn on notifications and banners, then send a test
+message.
+
+**No notifications, but Phone Link shows them.** Phone Link may be showing them
+inside its own window without posting Windows banners. Turn on **Show notification
+banners** in Phone Link's settings. Also try `[filter] source=2` to show every
+Windows toast: if toasts appear then, Phone Link's app id is not one the filter
+expects, and `[debug] dump=1` shows which id it uses in the log.
+
+**The card shows as a corner notice instead of a text message.** The game
+sometimes refuses the card while its HUD is busy; the plugin retries a few
+times, then falls back. It says which happened in `GTAndroidLink.log`
+("the game refused the text-message card"). The message still lands in the app.
+
+**The tile's icon.** The tile uses the game's grey placeholder, which every
+build has. `[general] icon=messages` or `camera` uses one of the game's own
+pictures; on a build without them the tile comes out blank, which is why the
+placeholder is the default.
+
+**Replies do not send.** Check the status line. "No reply box found" means the
+app's notification does not support direct reply. "Copied to the clipboard"
+means the text is ready to paste.
+
+**The notification centre flashes over the game.** That is `open_center=1`. Turn
+it off and use the clipboard fallback.
+
+## How it works
+
+1. A worker thread copies Windows' notification database (with its `-wal` and
+   `-shm` files, so the newest rows are there) and reads the `Notification` table
+   through `winsqlite3.dll`, joined with `NotificationHandler` for the app id and
+   the handler type. The toast's text is the XML in `Notification.Payload`; the
+   mod reads every `<text>` element of it. Phone Link toasts have the phone app
+   as the first line, which becomes the category. It keeps the newest rows and
+   remembers which ones it has seen.
+2. Each new notification becomes the game's own text-message card
+   (`hudTextCard`) with the stock contact picture, and the phone is opened in
+   the player's hand on a page with the whole message.
+3. The script thread draws the app as a ViceHook layer on the phone's screen.
+   The tile is added with `phoneAppAdd` and the red dot with `phoneAppBadge`.
+4. A reply runs on its own thread with UI Automation, scoped to the
+   notification's own container: its Reply box, then its Send button, nothing
+   else.
+
+The plugin reads only the notification database and Windows UI Automation. It
+sends nothing anywhere and writes only its own `GTAndroidLink.ini` and
+`GTAndroidLink.log`.
+
+## Build
+
+The release zip has a prebuilt `GTAndroidLink.asi`. To build it yourself:
+
+```bat
+build.bat
+```
+
+That needs CMake and Visual Studio 2022 (x64). Or with Zig on any platform:
+
+```sh
+./build.sh
+```
+
+CI builds every push to `main` - GitHub Actions publishes the zips to the
+[releases page](https://github.com/ChrissNeo/GTAndoid-Link/releases), GitLab's
+pipeline to its Package Registry - and `tools/get-sdk.sh` fetches the ViceHook
+SDK, so no Visual Studio is needed.
+
+## Contributors
+
+- **[ChrissNeo](https://github.com/ChrissNeo)** - project owner, testing,
+  requirements, releases.
+- **Z.ai's GLM assistant** - the initial plugin code (as ViceSocial), the
+  rename to GTAndroid Link, the CI and this 1.1.2 build.
+
+## License
+
+MIT. See [LICENSE](LICENSE). ViceHook is MIT too; its SDK headers and import
+library are fetched by `tools/get-sdk.sh` from
+<https://github.com/0x000NULL/vicehook>.
