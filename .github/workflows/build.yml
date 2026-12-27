@@ -1,0 +1,68 @@
+# GTAndroid Link CI. Every push to main:
+#   1. cross-compiles GTAndroidLink.asi with Zig (no Visual Studio needed),
+#   2. packages the three release zips with tools/make-dist.sh,
+#   3. uploads them as build artifacts (kept for 90 days), and
+#   4. when the version in vicemod.json has no release yet, publishes the
+#      zips to a GitHub release cut at exactly the commit that was built.
+# Bump the version in vicemod.json (and add a CHANGELOG section) to ship.
+name: Build
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build, package, release
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Check out
+        uses: actions/checkout@v4
+
+      - name: Install Zig 0.17.1
+        run: python3 -m pip install --break-system-packages --quiet ziglang==0.17.1
+
+      - name: Fetch the ViceHook SDK
+        run: ./tools/get-sdk.sh
+
+      - name: Build the plugin and package the zips
+        run: |
+          ./build.sh
+          ./tools/make-dist.sh
+
+      - name: Upload the build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gtandroidlink-${{ github.run_number }}
+          path: |
+            GTAndroidLink.asi
+            dist/
+          retention-days: 90
+
+      - name: Publish a release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c 'import json; print(json.load(open("vicemod.json"))["version"])')
+          tag="v$version"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; nothing to publish."
+            exit 0
+          fi
+          awk -v ver="$version" '
+            index($0, "## " ver " ") == 1 { in_section = 1; next }
+            in_section && /^## / { exit }
+            in_section { print }
+          ' CHANGELOG.md > release-notes.md
+          [ -s release-notes.md ] || echo "Windows/Phone Link notifications on the in-game phone. See the README for install and settings." > release-notes.md
+          gh release create "$tag" \
+            --target "$GITHUB_SHA" \
+            --title "GTAndroid Link $tag" \
+            --notes-file release-notes.md \
+            "dist/GTAndroidLink-$version.zip" \
+            "dist/GTAndroidLink-$version-manual.zip" \
+            "dist/GTAndroidLink-$version-source.zip"
