@@ -32,16 +32,33 @@ game files.
   runs is the game: the Enter meant for a Send button opened the game's phone
   menu instead, and the reply never left. UI Automation now presses the
   notification's own Send button, keeps trying while a toast animates in, and
-  falls back to the clipboard only when the app really has no reply box.
+  falls back to the clipboard only when the app really has no reply box. Text is
+  matched with whitespace folded, and when no text matches but the screen holds
+  exactly one reply box, that box is used rather than giving up. Each attempt
+  writes what it found to `GTAndroidLink.log`, so a failure can be read there.
+- **The screen is legible on the phone.** The phone draws this layer well below
+  its own 512 by 1024 size, so 0.03 text arrives a few pixels high. Type is
+  larger throughout, cards sit on stronger fills, the status label no longer
+  shares its row with bars, and the settings sheet draws its selected row as a
+  filled accent band with dark text instead of dark text on dark glass.
+- **Dismissing on the phone clears it here.** The reader only ever added
+  notifications, so one swiped away on the phone stayed in the list for good. A
+  notification whose id is gone from Windows' database is now dropped from the
+  list, from its popup and from the remembered set.
+- **A click acts on the row under it.** Clicking the list confirmed whatever row
+  happened to be selected, which looked like nothing happening when that was a
+  different row. A click now picks the tab or the row under the pointer first.
 - **Mark as read shows.** The state is drawn now (the card dims, the dot and the
   accent stripe go) and the tile's red dot follows at once instead of on the
-  next poll.
-- **A package ViceHook and Palm accept.** The manager ZIP held `mod.json` and
-  `portwatch.json` beside `vicemod.json`, and a ViceHook package holds
-  `vicemod.json` plus its `asi/`, `scripts/<id>/` and `data/` folders and
-  nothing else. It now holds exactly `vicemod.json` and
-  `asi/GTAndroidLink.asi`, with no `./` entries, and the release build refuses
-  anything more.
+  next poll. Windows gives no way for another program to change a notification's
+  read state, so the phone's own shade is not changed by it.
+- **One release file, and Palm installs it.** The release used to publish five
+  ZIPs, and Palm picks one of them by scoring filenames; the plugin also sat in
+  an `asi/` folder, which Palm does not read as a plugin folder, so the install
+  put the file somewhere the game never loads. The release now carries a single
+  `GTAndroidLink-1.1.5.zip` holding `GTAndroidLink.asi` at its root, which Palm
+  reads as a native mod and installs as one. Nothing else is published, so there
+  is nothing to choose wrong.
 - **Versions agree.** `GTAndroidLink.manifest.ini` and the startup log line both
   said 1.1.3 while everything else said 1.1.4. They say 1.1.5 with the rest.
 
@@ -125,29 +142,20 @@ game files.
 
 ## Download
 
-**`GTAndroidLink-1.1.5.zip` is the canonical mod-manager / ViceHook package.**
-It holds `vicemod.json` and `asi/GTAndroidLink.asi` and nothing else, which is
-the shape a ViceHook package has, so ViceHook's installer and Palm both read
-it. A byte-identical `GTAndroidLink-1.1.5-vodka.zip` alias is published beside
-it so Palm's release picker ranks this manager package ahead of the manual and
-optional phone-icon ZIPs.
+The release carries one file. `GTAndroidLink-1.1.5.zip` holds
+`GTAndroidLink.asi` at its root and nothing else: a plugin at the root of an
+archive is what Palm reads as a native mod, so it installs and loads, and with a
+single asset there is nothing for Palm to pick between.
 
 | Package | What it is | GitHub release |
 |---|---|---|
-| `GTAndroidLink-1.1.5.zip` | **Canonical mod-manager / ViceHook package.** | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5.zip) |
-| `GTAndroidLink-1.1.5-vodka.zip` | Byte-identical alias; Palm's GitHub-release source selects this one automatically. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5-vodka.zip) |
-| `GTAndroidLink-1.1.5-manual.zip` | Copy the plugin and its INI files into a mods folder yourself. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5-manual.zip) |
-| `GTAndroidLink-1.1.5-phone-icon.zip` | Optional rounded in-game tile icon for vicerpf. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5-phone-icon.zip) |
+| `GTAndroidLink-1.1.5.zip` | **The plugin.** Palm installs it; unzip it into a mods folder by hand if you prefer. | [download](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.1.5/GTAndroidLink-1.1.5.zip) |
 
-Install the **standard mod-manager ZIP** with ViceHook's installer:
-
-```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.5.zip
-```
-
-The manual ZIP contains `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini`,
-`GTAndroidLink.ini` and `install.bat`. It is for manual installation, not
-the Palm package.
+`tools/make-dist.sh` also writes, for local use and not for the release:
+`GTAndroidLink-1.1.5-vicehook.zip` (the same plugin wrapped with `vicemod.json`
+and `asi/` for ViceHook's own installer), `-manual.zip` (the plugin with its INI
+files and `install.bat`), `-phone-icon.zip` (the optional vicerpf tile texture)
+and `-source.zip`.
 
 ### Listing it in Palm's PortWatch source
 
@@ -190,10 +198,12 @@ folder first. `GTAndroidLink.ini` keeps your changes; the new keys
 
 ### With ViceHook's installer
 
-The zip `GTAndroidLink-1.1.5.zip` is a ViceHook mod package. Put it in with:
+ViceHook's installer wants a package shaped the way ViceHook describes, which a
+release file holding one plugin cannot be. Build that package from source with
+`./tools/make-dist.sh` and install `dist/GTAndroidLink-1.1.5-vicehook.zip`:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.1.5.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.1.5-vicehook.zip
 ```
 
 That copies `GTAndroidLink.asi` into every mods folder the installer finds. The
@@ -201,11 +211,9 @@ plugin writes its own `GTAndroidLink.ini` beside itself.
 
 ### Palm and other mod managers
 
-For a GitHub repository source, Palm recommends the byte-identical
-`GTAndroidLink-1.1.5-vodka.zip` alias. When installing from a local file, use
-the canonical `GTAndroidLink-1.1.5.zip`. Do **not** use the `-manual.zip`
-for Palm; that archive is deliberately laid out for a person to copy files
-into a mods folder.
+Install `GTAndroidLink-1.1.5.zip`, from the release or from a local file; it is
+the one file Palm is given. It is also what the repository source in Palm
+recommends, since it is the only asset in the release.
 
 See [Listing it in Palm's PortWatch source](#listing-it-in-palms-portwatch-source)
 for the actual submission route. Palm reads the central published catalogue,

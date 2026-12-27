@@ -752,7 +752,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.1.3 starting");
+    vlog("GTAndroid Link 1.1.5 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);
@@ -937,9 +937,9 @@ void scriptMain() {
                     else if (wheel < 0) handleSettingsKey(VK_DOWN);
                     if ((pressed & 1) && mouse.inside &&
                         mouse.x >= 0.036f && mouse.x <= 0.964f) {
-                        constexpr float kSettingsTop = 0.130f;
-                        constexpr float kSettingsStep = 0.094f;
-                        constexpr float kSettingsHeight = 0.082f;
+                        constexpr float kSettingsTop = 0.150f;
+                        constexpr float kSettingsStep = 0.108f;
+                        constexpr float kSettingsHeight = 0.096f;
                         if (mouse.y >= kSettingsTop &&
                             mouse.y < kSettingsTop + kSettingsStep * kSettingRows) {
                             const int row = (int)((mouse.y - kSettingsTop) / kSettingsStep);
@@ -957,7 +957,49 @@ void scriptMain() {
                 } else {
                     if (wheel > 0) moveSelection(-1);
                     else if (wheel < 0) moveSelection(1);
-                    if (pressed & 1) handleKey(VK_RETURN);   // click: confirm
+                    if ((pressed & 1) && mouse.inside) {
+                        // A click acts on what is under it, not on whatever the
+                        // selection happened to be: pick the tab or the row at
+                        // the pointer first, then confirm it the usual way.
+                        constexpr float kTabY = 0.140f;
+                        constexpr float kTabH = 0.062f;
+                        constexpr float kListTop = 0.218f;
+                        constexpr float kRowPitch = 0.150f;
+                        constexpr float kRowH = 0.136f;
+                        constexpr int kRows = 4;
+                        constexpr int kTabs = 4;
+                        const float gap = 0.014f;
+                        bool acted = false;
+                        if (mouse.y >= kTabY && mouse.y < kTabY + kTabH &&
+                            mouse.x >= 0.050f && mouse.x <= 0.950f) {
+                            const float tabW =
+                                (0.950f - 0.050f - gap * (float)(kTabs - 1)) / (float)kTabs;
+                            const int tab = (int)((mouse.x - 0.050f) / (tabW + gap));
+                            if (tab >= 0 && tab < kTabs) {
+                                g_ui.tab = tab;
+                                g_ui.selected = 0;
+                                g_ui.scroll = 0;
+                                g_ui.touch();
+                                acted = true;
+                            }
+                        }
+                        if (!acted && mouse.y >= kListTop &&
+                            mouse.y < kListTop + (float)(kRows - 1) * kRowPitch + kRowH) {
+                            const int row = (int)((mouse.y - kListTop) / kRowPitch);
+                            const float rowTop = kListTop + (float)row * kRowPitch;
+                            if (row >= 0 && row < kRows && mouse.y < rowTop + kRowH) {
+                                const int count = (int)vs::visibleItems(g_store, g_ui.tab).size();
+                                const int index = g_ui.scroll + row;
+                                if (index < count) {
+                                    g_ui.selected = index;
+                                    vs::ensureVisible(g_ui, count);
+                                    g_ui.touch();
+                                    acted = true;
+                                }
+                            }
+                        }
+                        handleKey(VK_RETURN);   // click: confirm
+                    }
                 }
                 if (pressed & 2) handleKey(VK_ESCAPE);  // right click: back
             }

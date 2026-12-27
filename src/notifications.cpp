@@ -606,6 +606,39 @@ bool Store::poll() {
             for (const auto& n : added) popups_.push_back(n);
         }
 
+        // Longest id seen in the database. Anything at or below it that is no
+        // longer present was dismissed on the phone (or cleared in Phone Link),
+        // so it has to leave the list too. Ids above it are simply not written
+        // yet, so they stay. Nothing is pruned when the database holds no
+        // notifications at all, so a read that comes back empty by accident
+        // cannot empty the list.
+        int64_t newest = 0;
+        std::unordered_set<int64_t> live;
+        live.reserve(found.size() * 2 + 8);
+        for (const auto& n : found) {
+            live.insert(n.id);
+            if (n.id > newest) newest = n.id;
+        }
+        const size_t before = items_.size();
+        items_.erase(std::remove_if(items_.begin(), items_.end(),
+                                    [&](const Notif& n) {
+                                        return n.id > 0 && n.id <= newest &&
+                                               live.find(n.id) == live.end();
+                                    }),
+                     items_.end());
+        if (items_.size() != before) {
+            std::unordered_set<int64_t> kept;
+            kept.reserve(items_.size() * 2 + 8);
+            for (const auto& n : items_) kept.insert(n.id);
+            seen_ = kept;
+            popups_.erase(std::remove_if(popups_.begin(), popups_.end(),
+                                         [&](const Notif& n) {
+                                             return n.id > 0 && kept.find(n.id) == kept.end();
+                                         }),
+                          popups_.end());
+            ++version_;
+        }
+
         if ((int)items_.size() > cfg.maxItems && cfg.maxItems > 0) {
             const size_t keep = (size_t)cfg.maxItems;
             items_.erase(items_.begin() + (std::min)(keep, items_.size()), items_.end());

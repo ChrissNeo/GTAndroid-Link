@@ -21,13 +21,39 @@
 - **Mark as read is visible, and the badge is prompt.** A read notification
   dims, loses its dot and its accent stripe. Marking one read, or marking all
   read, refreshes the tile's red dot at once instead of on the next poll.
-- **The manager ZIP is a ViceHook package.** It held `mod.json` and
-  `portwatch.json` beside `vicemod.json`; ViceHook's package format allows
-  `vicemod.json` and its `asi/`, `scripts/<id>/` and `data/` folders and nothing
-  else. It now holds exactly `vicemod.json` and `asi/GTAndroidLink.asi`, with no
-  `./` entries, and `tools/make-dist.sh` fails the build if anything else
-  appears, if the plugin inside is not the one just built, or if the repository
-  metadata disagrees with the package.
+  Windows exposes no way for one program to change another program's
+  notification read state, so this changes what the mod shows, not the phone's
+  own notification shade.
+- **The release is one file, and Palm installs it.** Five ZIPs were published
+  and Palm recommends an asset by scoring filenames, so it could pick a manual
+  or optional archive; worse, the plugin sat at `asi/GTAndroidLink.asi`, and
+  `asi/` is not a folder Palm maps, so what it installed was never loaded.
+  `GTAndroidLink-<version>.zip` now holds `GTAndroidLink.asi` at its root,
+  which Palm reads as a native mod, and it is the only asset in the release.
+  `tools/make-dist.sh` fails the build if that archive holds anything else or if
+  the plugin inside is not the one just built. The ViceHook package shape
+  (`vicemod.json` plus `asi/`) is still built, as
+  `GTAndroidLink-<version>-vicehook.zip`, for ViceHook's own installer.
+- **The screen is legible.** The phone draws this layer far below its own
+  512 by 1024 size, so 0.03 text arrives only a few pixels high. Type is larger
+  across the list, the composer and the settings sheet; cards sit on stronger
+  fills; the header's status label has its row to itself; and the selected
+  settings row is a filled accent band with dark text rather than dark text on
+  dark glass, which could not be read at all until it was selected.
+- **A dismissed notification goes away.** `Store::poll` only appended: a
+  notification swiped away on the phone, or cleared in Phone Link, stayed in the
+  list for good. Anything at or below the newest id in Windows' database that is
+  no longer in it is now dropped from the list, from the popups and from the
+  remembered set.
+- **A click acts on the row under it.** Clicking the list confirmed whatever row
+  was selected, which looked like nothing happening when the pointer was on a
+  different one. A click now selects the tab or the row under the pointer first,
+  and clicks that land between rows do nothing.
+- **Reply matches more loosely and says what it found.** Text matching folds
+  whitespace, so a body the toast wrapped differently still matches; when no
+  text matches but the screen holds exactly one reply box, that box is answered
+  in rather than the attempt being dropped; and each attempt logs what it found
+  to `GTAndroidLink.log`.
 - **Every version says 1.1.5.** `GTAndroidLink.manifest.ini` said 1.1.3 and the
   startup log line said 1.1.3 while `vicemod.json`, `mod.json` and
   `portwatch.json` said 1.1.4.

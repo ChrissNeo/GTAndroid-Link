@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes the release packages in dist/:
-#   GTAndroidLink-<version>.zip             canonical mod-manager / ViceHook package
-#   GTAndroidLink-<version>-vodka.zip       identical alias preferred by Palm's asset ranking
+#   GTAndroidLink-<version>.zip             the one release file: the bare plugin, for Palm
+#   GTAndroidLink-<version>-vicehook.zip    the same plugin wrapped for ViceHook's installer
 #   GTAndroidLink-<version>-manual.zip      files to copy into a mods folder
 #   GTAndroidLink-<version>-phone-icon.zip  optional vicerpf phone-tile texture
 #   GTAndroidLink-<version>-source.zip      source, SDK headers and build scripts
@@ -13,23 +13,29 @@ cd "$(dirname "$0")/.."
 version=$(python3 -c 'import json; print(json.load(open("vicemod.json"))["version"])')
 name="GTAndroidLink-$version"
 mkdir -p dist
-rm -f "dist/$name.zip" "dist/$name-vodka.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"
+rm -f "dist/$name.zip" "dist/$name-vicehook.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-# Standard mod-manager package: this is the one for Palm and ViceHook's
-# installer. A ViceHook package holds vicemod.json and its asi/, scripts/<id>/
-# and data/ folders and nothing else - mod.json and portwatch.json are for this
-# repository and the PortWatch catalogue, not for the zip - so they stay out of
-# it. The files are named one by one so the archive has no "./" entries.
+# The release file, and the only one the release carries: a zip holding the
+# plugin alone. Palm reads a .asi that sits at the root of an archive as a
+# native mod and installs it as one; a .asi inside a folder it does not know
+# (asi/, here) is left where it lands and never loaded, which is why an install
+# from Palm did nothing before. One asset also means Palm has nothing to choose
+# between, so it cannot pick the wrong file.
+cp GTAndroidLink.asi "$stage/"
+(cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" GTAndroidLink.asi)
+
+# The same plugin wrapped the way ViceHook's own installer wants it: vicemod.json
+# plus its asi/, scripts/<id>/ and data/ folders and nothing else. mod.json and
+# portwatch.json are for this repository and the PortWatch catalogue, not for a
+# package, so they stay out. Not a release asset - it is the mod-manager shape.
+rm -rf "$stage"
 mkdir -p "$stage/asi"
 cp vicemod.json "$stage/"
 cp GTAndroidLink.asi "$stage/asi/"
-(cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" vicemod.json asi/GTAndroidLink.asi)
-# Palm scores a release asset whose filename names its main runner more highly.
-# This alias is the exact same manager package; the canonical filename above stays unchanged.
-cp "dist/$name.zip" "dist/$name-vodka.zip"
+(cd "$stage" && zip -q -X "$OLDPWD/dist/$name-vicehook.zip" vicemod.json asi/GTAndroidLink.asi)
 
 # Manual install package: files to copy into an existing mods folder.
 rm -rf "$stage"
@@ -69,21 +75,29 @@ version = sys.argv[1]
 name = f"GTAndroidLink-{version}"
 dist = Path("dist")
 manager = dist / f"{name}.zip"
-vodka_alias = dist / f"{name}-vodka.zip"
+vicehook = dist / f"{name}-vicehook.zip"
 manual = dist / f"{name}-manual.zip"
 phone_icon = dist / f"{name}-phone-icon.zip"
 
+# The release file must hold the plugin at the root and nothing else: that is the
+# shape Palm installs as a native mod.
 with zipfile.ZipFile(manager) as archive:
     entries = archive.namelist()
-    # Exactly what ViceHook's package format allows, byte for byte: its
-    # installer and Palm both read this shape, and anything else in the zip is
-    # a package the format does not describe.
+    if entries != ["GTAndroidLink.asi"]:
+        raise SystemExit(f"Release package is not the bare plugin: {entries}")
+    if archive.read("GTAndroidLink.asi") != Path("GTAndroidLink.asi").read_bytes():
+        raise SystemExit("Release package does not hold the plugin that was just built")
+
+with zipfile.ZipFile(vicehook) as archive:
+    entries = archive.namelist()
+    # Exactly what ViceHook's package format allows, byte for byte: anything else
+    # in the zip is a package the format does not describe.
     if sorted(entries) != ["asi/GTAndroidLink.asi", "vicemod.json"]:
-        raise SystemExit(f"Manager package holds more than a ViceHook package may: {entries}")
+        raise SystemExit(f"ViceHook package holds more than the format allows: {entries}")
     if any(entry.startswith(("./", "/")) for entry in entries):
-        raise SystemExit(f"Manager package has a path that starts oddly: {entries}")
+        raise SystemExit(f"ViceHook package has a path that starts oddly: {entries}")
     if archive.read("asi/GTAndroidLink.asi") != Path("GTAndroidLink.asi").read_bytes():
-        raise SystemExit("Manager package does not hold the plugin that was just built")
+        raise SystemExit("ViceHook package does not hold the plugin that was just built")
 
     vicemod = json.loads(archive.read("vicemod.json"))
     if vicemod.get("version") != version or vicemod.get("author") != "ChrissNeo":
@@ -100,11 +114,8 @@ if manifest.get("framework", {}).get("id") != "vicehook":
     raise SystemExit("mod.json does not declare ViceHook")
 if portwatch.get("version") != version or portwatch.get("releaseAsset") != manager.name:
     raise SystemExit("portwatch.json version/releaseAsset mismatch")
-if portwatch.get("installTarget") != "vodka-mods" or portwatch.get("files") != ["asi/GTAndroidLink.asi"]:
+if portwatch.get("installTarget") != "vodka-mods" or portwatch.get("files") != ["GTAndroidLink.asi"]:
     raise SystemExit("portwatch.json install target/files mismatch")
-
-if manager.read_bytes() != vodka_alias.read_bytes():
-    raise SystemExit("Palm's -vodka.zip asset is not byte-identical to the manager package")
 
 with zipfile.ZipFile(phone_icon) as archive:
     entries = {p.removeprefix("./") for p in archive.namelist()}
@@ -119,7 +130,7 @@ with zipfile.ZipFile(phone_icon) as archive:
 if not manual.is_file():
     raise SystemExit("Manual package was not created")
 
-print("Validated the ViceHook package shape, its metadata, the Palm alias, the manual package and the phone-icon payload.")
+print("Validated the release file, the ViceHook package shape, its metadata, the manual package and the phone-icon payload.")
 PY
 
-echo "Made dist/$name.zip, dist/$name-vodka.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"
+echo "Made dist/$name.zip (the release file), dist/$name-vicehook.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"
