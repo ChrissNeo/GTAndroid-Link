@@ -31,7 +31,7 @@ struct ReplyResult {
 class Replier {
 public:
     // mode: 0 auto, 1 toast only, 2 clipboard only, 3 off
-    void configure(int mode, bool openCenter);
+    void configure(int mode);
     void send(const std::string& app, const std::string& title, const std::string& body,
               const std::wstring& text);
     bool take(ReplyResult& out);
@@ -41,7 +41,6 @@ public:
 private:
     std::mutex m_;
     int mode_ = 0;
-    std::atomic<bool> center_{false};
     std::vector<ReplyResult> results_;
     HANDLE thread_ = nullptr;
     std::atomic<bool> busy_{false};

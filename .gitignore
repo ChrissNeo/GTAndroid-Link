@@ -3,7 +3,12 @@ SDK/
 # Built by build.bat or build.sh
 build/
 GTAndroidLink.asi
+main.lib
 *.log
+
+# Rendered from the SVG sources by tools/render-icons.sh
+assets/GTAndroidLink-icon.png
+phone-icon/data/
 
 # Generated release packages
 dist/

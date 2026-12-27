@@ -7,8 +7,9 @@
 // other control of the toast or the notification centre (the Do-not-disturb
 // button among them) is ever touched. In the notification centre the box is
 // hidden until the notification's Reply button is clicked; that is tried first.
-// When no toast is on screen it can open the notification centre for a moment
-// (optional) or fall back to putting the text on the clipboard.
+// When no toast is on screen the text goes on the clipboard instead. The
+// notification centre is only read when the player has it open already: this
+// never presses Win+N, Enter or Esc, because those keys go to the game.
 #include "reply.hpp"
 
 #include <algorithm>
@@ -24,7 +25,6 @@ struct Ctx {
     Replier* self = nullptr;
     std::string app, title, body;
     std::wstring text;
-    bool center = false;
 };
 
 struct Ua {
@@ -238,20 +238,13 @@ bool invokeButton(IUIAutomationElement* button) {
     return SUCCEEDED(hr);
 }
 
-void key(DWORD vk, bool up) {
-    INPUT in{};
-    in.type = INPUT_KEYBOARD;
-    in.ki.wVk = (WORD)vk;
-    in.ki.dwFlags = up ? KEYEVENTF_KEYUP : 0;
-    SendInput(1, &in, sizeof(INPUT));
-}
-
-void tap(DWORD vk) {
-    key(vk, false);
-    key(vk, true);
-}
-
 // Types the text into the notification's own Reply box and presses its Send.
+//
+// Nothing here presses a key on the keyboard. A keystroke goes to whichever
+// window Windows has in front, which while the game runs is the game, not the
+// notification: an Enter meant for a Send button opens the game's phone menu
+// instead, and the reply never leaves. UI Automation acts on the control
+// itself, in its own process, so it works with the game in front.
 bool answerInContainer(Ua& ua, IUIAutomationElement* container, const std::wstring& text) {
     IUIAutomationElement* edit = ua.firstOf(container, ua.editCond);
     if (!edit) return false;
@@ -259,38 +252,22 @@ bool answerInContainer(Ua& ua, IUIAutomationElement* container, const std::wstri
     edit->Release();
     if (!typed) return false;
 
-    // The Send button of the same notification only.
+    // The Send button of the same notification only, found by name.
     IUIAutomationElementArray* arr = nullptr;
+    bool sent = false;
     if (buttonsOf(container, ua.buttonCond, &arr)) {
         int n = 0;
         arr->get_Length(&n);
         for (int i = 0; i < n; ++i) {
             IUIAutomationElement* b = nullptr;
-            if (SUCCEEDED(arr->GetElement(i, &b)) && b) {
-                if (isNamed(elemName(b), sendNames(), kSendNames)) {
-                    const bool sent = invokeButton(b);
-                    b->Release();
-                    arr->Release();
-                    if (sent) return true;
-                    return false;
-                }
-                b->Release();
-            }
-            }
+            if (FAILED(arr->GetElement(i, &b)) || !b) continue;
+            if (isNamed(elemName(b), sendNames(), kSendNames)) sent = invokeButton(b);
+            b->Release();
+            if (sent) break;
+        }
+        arr->Release();
     }
-    if (arr) arr->Release();
-
-    // No Send button by name: the box is focused and Enter sends, as typing
-    // in it by hand would.
-    IUIAutomationElement* edit2 = ua.firstOf(container, ua.editCond);
-    if (edit2) {
-        edit2->SetFocus();
-        edit2->Release();
-        Sleep(150);
-        tap(VK_RETURN);
-        return true;
-    }
-    return false;
+    return sent;
 }
 
 // Finds the notification whose text matches in a window and answers it.
@@ -402,22 +379,15 @@ DWORD WINAPI replyThread(void* p) {
 
     Ua ua;
     if (ua.init()) {
-        if (replyOnce(ua, *ctx)) {
-            r.kind = ReplyResult::Sent;
-            r.detail = "Sent";
-        } else if (ctx->center) {
-            HWND before = GetForegroundWindow();
-            key(VK_LWIN, false);
-            tap('N');
-            key(VK_LWIN, true);
-            Sleep(900);
+        // A toast animates in, and the reply box of a collapsed notification
+        // is made a moment after its Reply button is pressed, so look a few
+        // times before giving up on the notification being there at all.
+        for (int attempt = 0; attempt < 3 && r.kind != ReplyResult::Sent; ++attempt) {
+            if (attempt > 0) Sleep(250);
             if (replyOnce(ua, *ctx)) {
                 r.kind = ReplyResult::Sent;
                 r.detail = "Sent";
             }
-            tap(VK_ESCAPE);
-            Sleep(120);
-            if (before) SetForegroundWindow(before);
         }
         ua.release();
     }
@@ -440,10 +410,9 @@ DWORD WINAPI replyThread(void* p) {
 
 }  // namespace
 
-void Replier::configure(int mode, bool openCenter) {
+void Replier::configure(int mode) {
     std::lock_guard<std::mutex> lock(m_);
     mode_ = mode;
-    center_ = openCenter;
 }
 
 void Replier::push(const ReplyResult& r) {
@@ -481,7 +450,6 @@ void Replier::send(const std::string& app, const std::string& title, const std::
     ctx->title = title;
     ctx->body = body;
     ctx->text = text;
-    ctx->center = center_.load();
 
     HANDLE h = CreateThread(nullptr, 0, replyThread, ctx, 0, nullptr);
     if (!h) {

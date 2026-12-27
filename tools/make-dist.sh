@@ -18,11 +18,15 @@ rm -f "dist/$name.zip" "dist/$name-vodka.zip" "dist/$name-manual.zip" "dist/$nam
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
-# Standard mod-manager package: this is the one for Palm and ViceHook's installer.
+# Standard mod-manager package: this is the one for Palm and ViceHook's
+# installer. A ViceHook package holds vicemod.json and its asi/, scripts/<id>/
+# and data/ folders and nothing else - mod.json and portwatch.json are for this
+# repository and the PortWatch catalogue, not for the zip - so they stay out of
+# it. The files are named one by one so the archive has no "./" entries.
 mkdir -p "$stage/asi"
-cp vicemod.json mod.json portwatch.json "$stage/"
+cp vicemod.json "$stage/"
 cp GTAndroidLink.asi "$stage/asi/"
-(cd "$stage" && zip -q -r "$OLDPWD/dist/$name.zip" .)
+(cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" vicemod.json asi/GTAndroidLink.asi)
 # Palm scores a release asset whose filename names its main runner more highly.
 # This alias is the exact same manager package; the canonical filename above stays unchanged.
 cp "dist/$name.zip" "dist/$name-vodka.zip"
@@ -70,23 +74,34 @@ manual = dist / f"{name}-manual.zip"
 phone_icon = dist / f"{name}-phone-icon.zip"
 
 with zipfile.ZipFile(manager) as archive:
-    entries = {p.removeprefix("./") for p in archive.namelist()}
-    required = {"vicemod.json", "mod.json", "portwatch.json", "asi/GTAndroidLink.asi"}
-    missing = required - entries
-    if missing:
-        raise SystemExit(f"Manager package is missing: {sorted(missing)}")
+    entries = archive.namelist()
+    # Exactly what ViceHook's package format allows, byte for byte: its
+    # installer and Palm both read this shape, and anything else in the zip is
+    # a package the format does not describe.
+    if sorted(entries) != ["asi/GTAndroidLink.asi", "vicemod.json"]:
+        raise SystemExit(f"Manager package holds more than a ViceHook package may: {entries}")
+    if any(entry.startswith(("./", "/")) for entry in entries):
+        raise SystemExit(f"Manager package has a path that starts oddly: {entries}")
+    if archive.read("asi/GTAndroidLink.asi") != Path("GTAndroidLink.asi").read_bytes():
+        raise SystemExit("Manager package does not hold the plugin that was just built")
 
     vicemod = json.loads(archive.read("vicemod.json"))
-    manifest = json.loads(archive.read("mod.json"))
-    portwatch = json.loads(archive.read("portwatch.json"))
     if vicemod.get("version") != version or vicemod.get("author") != "ChrissNeo":
         raise SystemExit("vicemod.json version/author mismatch")
-    if manifest.get("version") != version or manifest.get("spec") != 1:
-        raise SystemExit("mod.json version/spec mismatch")
-    if manifest.get("framework", {}).get("id") != "vicehook":
-        raise SystemExit("mod.json does not declare ViceHook")
-    if portwatch.get("version") != version or portwatch.get("releaseAsset") != manager.name:
-        raise SystemExit("portwatch.json version/releaseAsset mismatch")
+    if vicemod.get("id") != "gtandroidlink" or vicemod.get("game_build") != "1.0.2.1":
+        raise SystemExit("vicemod.json id/game_build mismatch")
+
+# The repository's own metadata still has to agree with the package it ships.
+manifest = json.loads(Path("mod.json").read_text())
+portwatch = json.loads(Path("portwatch.json").read_text())
+if manifest.get("version") != version or manifest.get("spec") != 1:
+    raise SystemExit("mod.json version/spec mismatch")
+if manifest.get("framework", {}).get("id") != "vicehook":
+    raise SystemExit("mod.json does not declare ViceHook")
+if portwatch.get("version") != version or portwatch.get("releaseAsset") != manager.name:
+    raise SystemExit("portwatch.json version/releaseAsset mismatch")
+if portwatch.get("installTarget") != "vodka-mods" or portwatch.get("files") != ["asi/GTAndroidLink.asi"]:
+    raise SystemExit("portwatch.json install target/files mismatch")
 
 if manager.read_bytes() != vodka_alias.read_bytes():
     raise SystemExit("Palm's -vodka.zip asset is not byte-identical to the manager package")
@@ -104,7 +119,7 @@ with zipfile.ZipFile(phone_icon) as archive:
 if not manual.is_file():
     raise SystemExit("Manual package was not created")
 
-print("Validated manager metadata, Palm alias, manual package and phone-icon payload.")
+print("Validated the ViceHook package shape, its metadata, the Palm alias, the manual package and the phone-icon payload.")
 PY
 
 echo "Made dist/$name.zip, dist/$name-vodka.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"
