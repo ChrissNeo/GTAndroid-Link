@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.5 - the look, replies that send, and a package Palm accepts
+## 1.1.6 - the look, replies that send, and a package Palm accepts
 
 - **The phone app's screen was redrawn.** A plum gradient with the accent
   glowing in at the top, glass cards with a hairline edge, one hot-pink accent,
@@ -54,9 +54,11 @@
   text matches but the screen holds exactly one reply box, that box is answered
   in rather than the attempt being dropped; and each attempt logs what it found
   to `GTAndroidLink.log`.
-- **Every version says 1.1.5.** `GTAndroidLink.manifest.ini` said 1.1.3 and the
+- **Every version says 1.1.6.** `GTAndroidLink.manifest.ini` said 1.1.3 and the
   startup log line said 1.1.3 while `vicemod.json`, `mod.json` and
-  `portwatch.json` said 1.1.4.
+  `portwatch.json` said 1.1.4. This ships as 1.1.6 rather than 1.1.5: a 1.1.5
+  release was published and withdrawn within the hour, and this repository's
+  releases are immutable, so the tag `v1.1.5` can never be created again.
 
 ## 1.1.4 - Palm packaging and notification database fixes
 
