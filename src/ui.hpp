@@ -20,6 +20,10 @@ struct UiState {
     int64_t statusUntil = 0;
     uint64_t version = 1;
 
+    // One notification opened as a thread of its own, with Enter.
+    bool detail = false;
+    int detailScroll = 0;
+
     // The settings sheet opened with S (or R3 on a pad).
     bool settings = false;
     int setRow = 0;
@@ -53,6 +57,9 @@ int buildCardLayer(const Notif& n);
 std::vector<Notif> visibleItems(const Store& store, int tab);
 const wchar_t* tabName(int tab);
 int tabRowsVisible();
+
+// How many lines the message of one notification wraps to in the thread view.
+int detailLineCount(const Notif& n);
 void ensureVisible(UiState& ui, int count);
 
 // The on-screen keyboard: three rows of letters and a row of actions.
