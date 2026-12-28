@@ -475,6 +475,7 @@ bool replyOnce(Ua& ua, const Ctx& ctx) {
 
 DWORD WINAPI replyThread(void* p) {
     Ctx* ctx = static_cast<Ctx*>(p);
+    nameThisThread("replying through UI Automation");
     const HRESULT hr = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
 
     ReplyResult r;
