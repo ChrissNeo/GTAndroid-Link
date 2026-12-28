@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.5 - the release file 1.2.4's notes described
+
+- **The zip carries `mod.json`, as the 1.2.4 notes said it did.** The 1.2.4
+  release was published before the packaging change had landed, so its zip
+  holds the plugin and the tile picture only; nothing in it is wrong - Palm
+  reads the ViceHook dependency from the plugin binary itself - but the
+  manifest was missing. This release carries it. The plugin's own log line
+  and crash note name 1.2.5 now too.
+
 ## 1.2.4 - a crash note, and a version Palm can read off the file
 
 - **When the game crashes, it says where.** A crash while the mod runs writes
