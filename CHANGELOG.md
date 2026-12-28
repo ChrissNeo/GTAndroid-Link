@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.2.4 - a crash note, and a version Palm can read off the file
+
+- **When the game crashes, it says where.** A crash while the mod runs writes
+  `GTAndroidLink-crash.txt` beside the plugin: the exception, its address, how
+  far into `GTAndroidLink.asi` it was, the thread, and what that thread was
+  doing at that moment. Nothing is hidden and nothing is swallowed - the game
+  handles the crash exactly as it would have - but a report can now name the
+  part that was running instead of only saying "the game crashed with the mod
+  installed". Send that file with `GTAndroidLink.log` and `ViceHook.log`, and
+  the fault can be found instead of guessed at.
+- **The background reader takes its settings handed over.** The poll thread no
+  longer reads the plugin's INI itself: `[debug] dump` is read with the rest of
+  the settings, on the game thread, when they change, and passed to the reader
+  with everything else it is given.
+- **The plugin's file states its version.** `GTAndroidLink.asi` carries a
+  version resource now (`ProductVersion 1.2.4`). Palm reads the version a file
+  states about itself when it did not install that file, and Windows Explorer
+  shows the same in the file's properties, so a copy put in the mods folder by
+  hand no longer reads as versionless. The log also names the version when it
+  starts, so logs from different updates can be told apart.
+- **The release zip carries `mod.json`.** Palm reads it on install and knows
+  from it that the mod needs ViceHook (0.35.0 or newer) and names game build
+  1.0.2.1, instead of working the file out for itself; the release asset stays
+  the one file, with the tile picture beside the plugin.
+
 ## 1.2.3 - a screen where nothing overlaps, the social apps only, and a reply after the toast is gone
 
 - **Nothing is drawn on top of anything else.** The 1.2.x screen put the sender

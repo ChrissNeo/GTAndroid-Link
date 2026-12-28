@@ -2,7 +2,9 @@
   <img src="assets/GTAndroidLink-neon-city.png" width="640" alt="GTAndroid Link: a phone with the Android robot and a link icon against a neon city sunset" />
 </p>
 <p align="center">
- Work In Progress
+ <sub><b>Work in progress:</b> the 1.2.x line is still being tested. If the game
+ crashes with the mod installed, send <code>GTAndroidLink-crash.txt</code>,
+ <code>GTAndroidLink.log</code> and <code>ViceHook.log</code>.</sub>
 </p>
 # GTAndroid Link
 
@@ -59,10 +61,10 @@ describes how the current version works.
 ## Download
 
 The [latest release](https://github.com/ChrissNeo/GTAndroid-Link/releases/latest)
-carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi` and
-the tile picture `GTAndroidLink-tile.png` at its root and nothing else. For
-this version:
-[GTAndroidLink-1.2.3.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.3/GTAndroidLink-1.2.3.zip).
+carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi`, the
+tile picture `GTAndroidLink-tile.png` and `mod.json` at its root and nothing
+else. For this version:
+[GTAndroidLink-1.2.4.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.4/GTAndroidLink-1.2.4.zip).
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
 `-vicehook.zip` (the plugin with `vicemod.json` and `asi/` for ViceHook's own
@@ -105,25 +107,42 @@ from source with `./tools/make-dist.sh` and install the `-vicehook.zip` it
 writes:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.2.3-vicehook.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.2.4-vicehook.zip
 ```
 
 ### With Palm or another mod manager
 
 [Palm](https://github.com/signup098ezxs/Palm) installs a release asset whose
-plugin sits at the root of the archive, which is what the release file is. Add
-this repository's releases page as a source in Palm, or install the ZIP from a
-local file, and Palm copies `GTAndroidLink.asi` and `GTAndroidLink-tile.png`
-into the mods folder it maps for your runner. Palm checks the mod against your
-setup first: if it reports a missing hook, install ViceHook and try again.
-`GTAndroidLink.ini` and
+plugin sits at the root of the archive, which is what the release file is, and
+keeps a mod up to date when it knows the mod's source. Two ways for it to know
+this one:
+
+- **Add the repository as a source**: in Palm, Settings > Mod sources, paste
+  `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
+  from this repository's releases, with Palm's checks first.
+- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.4.zip` anywhere
+  on Palm. The plugin's file states its version (`ProductVersion 1.2.4`), so the
+  tile shows it, and once its **Change source** points at this repository,
+  updates are offered the same way.
+
+A listing that makes you download the archive by hand comes from a download
+site (GTA6-Mods.io and the like), not from this repository: those sites' files
+are for people, so Palm can only open the page for you. Install from the
+repository instead, as above, and Palm does the download itself. Palm also
+lists repositories GitHub tags as GTA VI mods (`gta6-mods`, `vicehook`);
+whether this repository appears that way is decided by the topics on its
+GitHub page.
+
+The release zip carries `mod.json`, from which Palm reads that the mod needs
+ViceHook (0.35.0 or newer) and the game build it is made for, so its check
+shows what it is checking against. `GTAndroidLink.ini` and
 `GTAndroidLink.manifest.ini` are written by the plugin beside itself on first
 run, so a Palm install works without the manual package.
 
 Palm shows a mod's picture from the first picture in this README, which is the
 artwork above. A listing in Palm's PortWatch catalogue is a separate submission
-through the [PortWatch Mods page](https://portwatchvi.com/mods); until it is
-published, the repository source is the way to install.
+through the [PortWatch Mods page](https://portwatch-vi.xyz/mods/); until it is
+published, the repository as a source is the way to install.
 
 ## Phone Link setup
 
@@ -294,12 +313,12 @@ show the picture too; and a build whose placeholder is not the picture's
 tile keeps the placeholder.
 
 Before 1.2.3 the picture went on the tile another way: the optional
-`GTAndroidLink-1.2.3-phone-icon.zip`, installed with
+`-phone-icon.zip`, installed with
 [vicerpf](https://projects.ethanaldrich.net/vicerpf), added a new phone texture
 that the plugin then looked up by name:
 
 ```bat
-vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.2.3-phone-icon.zip --mods "C:\path\to\your\mods"
+vicerpf mod install "D:\Games\GTA6" GTAndroidLink-<version>-phone-icon.zip --mods "C:\path\to\your\mods"
 ```
 
 Since 1.2.3 the plugin loads the picture itself, so `icon=custom` works from
@@ -310,6 +329,15 @@ package does not carry the picture; installing that way, take
 plugin.
 
 ## Troubleshooting
+
+**The game crashes.** Since 1.2.4 a crash while the mod runs writes
+`GTAndroidLink-crash.txt` beside the plugin: the exception, how far into the
+plugin it was, the thread, and what it was doing. The mod cannot fix what it
+cannot name, so send that file with `GTAndroidLink.log` and `ViceHook.log`, and
+say what you were doing in game. If the crash note names no plugin thread and
+an offset of 0, the crash happened outside the plugin's own code, which is also
+worth knowing. To check the mod's part in it, take `GTAndroidLink.asi` out of
+the mods folder and play again.
 
 **Every notification on the phone shows up, not just the social apps.** Set
 `[filter] source=0` (the default since 1.2.3). If your INI was written by an older
@@ -360,8 +388,9 @@ then falls back, and says which happened in the log.
    notification's own container: its Reply box, then its Send button.
 
 The plugin reads only the notification database and Windows UI Automation. It
-sends nothing anywhere and writes only its own `GTAndroidLink.ini` and
-`GTAndroidLink.log`.
+sends nothing anywhere and writes only its own files: `GTAndroidLink.ini`,
+`GTAndroidLink.log` and, should the game crash while it runs,
+`GTAndroidLink-crash.txt`.
 
 ## Build
 
@@ -382,8 +411,9 @@ release when the version in `vicemod.json` is new.
 
 - **[ChrissNeo](https://github.com/ChrissNeo)** - project owner, testing,
   requirements and releases.
-- **Z.ai's GLM assistant** - the original plugin through v1.1.2, and the 1.2.3
-  layout, filter, read-state and reply fixes.
+- **Z.ai's GLM assistant** - the original plugin through v1.1.2, the 1.2.3
+  layout, filter, read-state and reply fixes, and the 1.2.4 crash note,
+  version resource and Palm packaging.
 - **OpenAI ChatGPT** - the v1.1.3 and v1.1.4 maintenance patches.
 - **Perplexity** - the v1.1.6 to v1.2.2 phone redraw, packaging and
   notification-database work.
