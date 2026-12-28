@@ -208,6 +208,21 @@ std::string plural(size_t n, const char* one, const char* many) {
     return std::string(buf);
 }
 
+// The first character of a name as one whole UTF-8 sequence. Cutting a name
+// after its first byte would hand the game's text renderer an incomplete
+// character (an accented letter, a Chinese app name), which it may not survive.
+std::string firstGlyph(const std::string& s) {
+    if (s.empty()) return "?";
+    const unsigned char c = (unsigned char)s[0];
+    if (c < 0x20 || c == 0x7F) return "?";
+    size_t n = 1;
+    if (c >= 0xF0) n = 4;
+    else if (c >= 0xE0) n = 3;
+    else if (c >= 0xC0) n = 2;
+    if (n > s.size()) return "?";
+    return s.substr(0, n);
+}
+
 // The on-screen keyboard a pad uses. The panel covers the lower part of the
 // screen on purpose: the draft and the keys are what the player is looking
 // at, and the list behind is already read.
@@ -321,7 +336,7 @@ void drawRow(const Notif& n, float y, bool selected) {
     const float avatarX = kMargin + 0.022f;
     const float avatarY = y + 0.014f;
     box(avatarX, avatarY, avatar, avatar, n.unread ? accent : kGrey, avatar / 2.0f);
-    const std::string initial = n.app.empty() ? "?" : n.app.substr(0, 1);
+    const std::string initial = firstGlyph(n.app);
     textIn(initial, avatarX + avatar / 2.0f, avatarY, avatar, 0.028f, 0x12081AFF, 1, 2);
 
     constexpr float left = 0.146f;
@@ -377,7 +392,7 @@ void drawDetail(const Store& store, const UiState& ui) {
     // The sender, with the same badge the list shows.
     constexpr float avatar = 0.056f;
     box(kMargin, 0.130f, avatar, avatar, accent, avatar / 2.0f);
-    const std::string initial = n.app.empty() ? "?" : n.app.substr(0, 1);
+    const std::string initial = firstGlyph(n.app);
     textIn(initial, kMargin + avatar / 2.0f, 0.130f, avatar, 0.032f, 0x12081AFF, 1, 2);
 
     const float nameX = kMargin + avatar + 0.016f;
