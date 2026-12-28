@@ -28,6 +28,7 @@ jobs:
         
       - name: Make the scripts executable
         run: chmod +x build.sh tools/*.sh
+        
       - name: Install Zig 0.17.1
         run: python3 -m pip install --break-system-packages --quiet ziglang==0.17.1
 
