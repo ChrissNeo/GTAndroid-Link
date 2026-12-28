@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/GTAndroidLink-neon-city.png" width="640" alt="GTAndroid Link: a phone with the Android robot and a link icon against a Vice City sunset" />
+  <img src="assets/GTAndroidLink-neon-city.png" width="640" alt="GTAndroid Link: a phone with the Android robot and a link icon against a neon city sunset" />
 </p>
 
 # GTAndroid Link
@@ -57,14 +57,16 @@ describes how the current version works.
 ## Download
 
 The [latest release](https://github.com/ChrissNeo/GTAndroid-Link/releases/latest)
-carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi` at
-its root and nothing else. For this version:
+carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi` and
+the tile picture `GTAndroidLink-tile.png` at its root and nothing else. For
+this version:
 [GTAndroidLink-1.2.3.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.3/GTAndroidLink-1.2.3.zip).
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
 `-vicehook.zip` (the plugin with `vicemod.json` and `asi/` for ViceHook's own
-installer), `-manual.zip` (the plugin with its INI files and `install.bat`),
-`-phone-icon.zip` (the optional tile texture) and `-source.zip`.
+installer), `-manual.zip` (the plugin, the tile picture, its INI files and
+`install.bat`), `-phone-icon.zip` (the tile texture as a vicerpf package, for
+versions before 1.2.3) and `-source.zip`.
 
 ## Install
 
@@ -81,9 +83,12 @@ defaults when missing. `[filter] source` has changed meaning in 1.2.3 (see
 2. Find VODKA's mods folder: the `mods` folder next to `vodka.exe`, or
    `%LOCALAPPDATA%\VODKA\mods`.
 3. Make sure `ViceHook.dll` is in it (ViceHook's own `install.bat` puts it there).
-4. Copy `GTAndroidLink.asi`, `GTAndroidLink.manifest.ini` and `GTAndroidLink.ini`
-   into that mods folder. You can drag the folder onto `install.bat`, or run it
-   and give the path:
+4. Copy the files into that mods folder. From the release zip that is
+   `GTAndroidLink.asi` and `GTAndroidLink-tile.png`, the picture
+   `[general] icon=custom` reads; the plugin writes its INI files beside itself
+   on first run. The manual package carries the same files with the INIs and
+   `install.bat`; drag its folder onto `install.bat`, or run it and give the
+   path:
 
    ```bat
    install.bat "%LOCALAPPDATA%\VODKA\mods"
@@ -106,9 +111,10 @@ install.bat -Mod C:\path\to\GTAndroidLink-1.2.3-vicehook.zip
 [Palm](https://github.com/signup098ezxs/Palm) installs a release asset whose
 plugin sits at the root of the archive, which is what the release file is. Add
 this repository's releases page as a source in Palm, or install the ZIP from a
-local file, and Palm copies `GTAndroidLink.asi` into the mods folder it maps for
-your runner. Palm checks the mod against your setup first: if it reports a
-missing hook, install ViceHook and try again. `GTAndroidLink.ini` and
+local file, and Palm copies `GTAndroidLink.asi` and `GTAndroidLink-tile.png`
+into the mods folder it maps for your runner. Palm checks the mod against your
+setup first: if it reports a missing hook, install ViceHook and try again.
+`GTAndroidLink.ini` and
 `GTAndroidLink.manifest.ini` are written by the plugin beside itself on first
 run, so a Palm install works without the manual package.
 
@@ -271,16 +277,35 @@ By default the tile uses the game's grey placeholder, which every build has;
 can come out blank on some builds. The plugin draws the tile's name label itself,
 in the game's UI font and style, so it reads like the labels of the game's apps.
 
-To use the rounded GTAndroid Link artwork on the tile, install the optional
-`GTAndroidLink-1.2.3-phone-icon.zip` with [vicerpf](https://projects.ethanaldrich.net/vicerpf)
-and its mod loader, then set `icon=custom` and restart the game:
+To put the rounded Neon City picture on the tile, set `[general] icon=custom`.
+When the plugin starts, and when the setting changes, it asks ViceHook to copy
+`GTAndroidLink-tile.png` — the picture that sits beside the plugin, which the
+release zip and the manual package carry and a Palm install puts there — into
+the phone's stock placeholder icon (`textureReplace`), and the tile shows it
+from then on. No game file is changed. If the picture is missing beside the
+plugin, the tile keeps the placeholder and the log says so.
+
+The swap is experimental in two ways: the placeholder picture is shared by
+every plugin tile, so other plugin tiles on the same build (if there are any)
+show the picture too; and a build whose placeholder is not the picture's
+128-by-128 size may refuse the swap, in which case the logs say so and the
+tile keeps the placeholder.
+
+Before 1.2.3 the picture went on the tile another way: the optional
+`GTAndroidLink-1.2.3-phone-icon.zip`, installed with
+[vicerpf](https://projects.ethanaldrich.net/vicerpf), added a new phone texture
+that the plugin then looked up by name:
 
 ```bat
 vicerpf mod install "D:\Games\GTA6" GTAndroidLink-1.2.3-phone-icon.zip --mods "C:\path\to\your\mods"
 ```
 
-The package adds a new phone texture; it does not replace the game's shared
-placeholder icon used by other apps.
+Since 1.2.3 the plugin loads the picture itself, so `icon=custom` works from
+the release zip alone and vicerpf is not needed for it. The package is still
+built for installs that stay on an older version. The ViceHook installer
+package does not carry the picture; installing that way, take
+`GTAndroidLink-tile.png` from the release zip and put it beside the installed
+plugin.
 
 ## Troubleshooting
 
