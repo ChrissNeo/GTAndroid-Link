@@ -594,10 +594,20 @@ bool Store::poll() {
         if (phoneLink && firstLine) app = appFromLine(lines[0]);
 
         // What is shown. source 0: the social and messaging apps only, which is
-        // what a phone's shade is for. source 1: every app Phone Link mirrors.
+        // what a phone's shade is for. The app is named from the toast, and a
+        // toast whose words name one of these apps counts as well, so WhatsApp
+        // still comes through when the reader does not recognise Phone Link's
+        // handler on a Windows build. source 1: every app Phone Link mirrors.
         // source 2: every Windows toast. The per-app switches still apply.
-        if (!phoneLink && cfg.source < 2) continue;
-        if (phoneLink && cfg.source == 0 && !isSocialApp(app)) continue;
+        const bool social = isSocialApp(app) || isSocialApp(payload);
+        if (cfg.source == 0 && !social) {
+            if (dump && rawLogged < 10) {
+                ++rawLogged;
+                vlog("kept off the phone: " + app);
+            }
+            continue;
+        }
+        if (cfg.source == 1 && !phoneLink) continue;
 
         if (app == "WhatsApp" && !cfg.whatsapp) continue;
         if (app == "Instagram" && !cfg.instagram) continue;
