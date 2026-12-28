@@ -198,7 +198,6 @@ const char* replyName(int mode) {
     switch (mode) {
         case 1: return "Toast only";
         case 2: return "Clipboard only";
-        case 3: return "Off";
         default: return "Auto";
     }
 }
@@ -605,7 +604,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     if (ui.detail) {
         drawDetail(store, ui);
     } else {
-    clip_begin(0.0f, kListTop, 1.0f, kListBottom - kListTop);
+    clipBegin(0.0f, kListTop, 1.0f, kListBottom - kListTop);
     if (items.empty()) {
         drawEmpty(store);
     } else {
