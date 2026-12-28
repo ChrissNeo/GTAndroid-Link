@@ -19,7 +19,7 @@ mkdir -p "phone-icon/data/ttdb/ui/ttdb_ui.ttpf"
 
 python3 - <<'PY'
 import os
-from PIL import Image
+from PIL import Image, ImageDraw
 
 # The Neon City picture when it is in the tree, else the older square art.
 def artwork():
@@ -27,6 +27,16 @@ def artwork():
         if os.path.exists(name):
             return Image.open(name).convert("RGBA")
     raise SystemExit("no artwork found in assets/")
+
+# Rounded corners, the way a phone shows an app icon: the corners go
+# transparent, the picture itself is not squeezed into a circle.
+def rounded(img, ratio=0.22):
+    w, h = img.size
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).rounded_rectangle((0, 0, w - 1, h - 1), radius=int(min(w, h) * ratio), fill=255)
+    out = img.copy()
+    out.putalpha(mask)
+    return out
 
 art = artwork()
 w, h = art.size
@@ -36,10 +46,10 @@ side = min(w, h)
 left, top = (w - side) // 2, (h - side) // 2
 square = art.crop((left, top, left + side, top + side))
 
-square.resize((256, 256), Image.LANCZOS).save("assets/GTAndroidLink-icon.png")
+rounded(square.resize((256, 256), Image.LANCZOS)).save("assets/GTAndroidLink-icon.png")
 tile = "phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png"
 os.makedirs(os.path.dirname(tile), exist_ok=True)
-square.resize((128, 128), Image.LANCZOS).save(tile)
+rounded(square.resize((128, 128), Image.LANCZOS)).save(tile)
 
 # A wide banner for the README. Palm reads a mod's picture from the README, and
 # only takes one big enough and wide enough to be a picture rather than an icon,
