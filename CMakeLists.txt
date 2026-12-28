@@ -17,6 +17,7 @@ add_library(GTAndroidLink SHARED
   src/reply.cpp
   src/ui.cpp
   src/util.cpp
+  src/version.rc
 )
 set_target_properties(GTAndroidLink PROPERTIES SUFFIX ".asi")
 target_include_directories(GTAndroidLink PRIVATE "${VICEHOOK_SDK}/inc" "src")
