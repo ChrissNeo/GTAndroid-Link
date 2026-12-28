@@ -1,10 +1,15 @@
 #!/usr/bin/env bash
 # Makes the release packages in dist/:
-#   GTAndroidLink-<version>.zip             the one release file: the plugin, its tile picture and mod.json, for Palm
+#   GTAL-<version>.zip                     the one release file: the plugin, its tile picture and mod.json, for Palm
 #   GTAndroidLink-<version>-vicehook.zip    the same plugin wrapped for ViceHook's installer
 #   GTAndroidLink-<version>-manual.zip      files to copy into a mods folder
-#   GTAndroidLink-<version>-phone-icon.zip  optional vicerpf phone-tile texture
+#   GTAndroidLink-<version>-phone-icon.zip optional vicerpf phone-tile texture
 #   GTAndroidLink-<version>-source.zip      source, SDK headers and build scripts
+#
+# The release file is named GTAL, without "android" in the name: a mod
+# manager judges a file by its name, and a name with "android" in it reads as
+# a build for the phone rather than for the PC (Palm called it "Not for
+# Windows" and would neither install nor update it while the name said so).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -12,8 +17,9 @@ cd "$(dirname "$0")/.."
 
 version=$(python3 -c 'import json; print(json.load(open("vicemod.json"))["version"])')
 name="GTAndroidLink-$version"
+rel="GTAL-$version"
 mkdir -p dist
-rm -f "dist/$name.zip" "dist/$name-vicehook.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"
+rm -f "dist/$rel.zip" "dist/$name-vicehook.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -31,7 +37,7 @@ trap 'rm -rf "$stage"' EXIT
 cp GTAndroidLink.asi "$stage/"
 cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/GTAndroidLink-tile.png"
 cp mod.json "$stage/"
-(cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" GTAndroidLink.asi GTAndroidLink-tile.png mod.json)
+(cd "$stage" && zip -q -X "$OLDPWD/dist/$rel.zip" GTAndroidLink.asi GTAndroidLink-tile.png mod.json)
 
 # The same plugin wrapped the way ViceHook's own installer wants it: vicemod.json
 # plus its asi/, scripts/<id>/ and data/ folders and nothing else. mod.json and
@@ -81,8 +87,9 @@ from pathlib import Path
 
 version = sys.argv[1]
 name = f"GTAndroidLink-{version}"
+rel = f"GTAL-{version}"
 dist = Path("dist")
-manager = dist / f"{name}.zip"
+manager = dist / f"{rel}.zip"
 vicehook = dist / f"{name}-vicehook.zip"
 manual = dist / f"{name}-manual.zip"
 phone_icon = dist / f"{name}-phone-icon.zip"
@@ -95,6 +102,8 @@ with zipfile.ZipFile(manager) as archive:
     entries = archive.namelist()
     if entries != ["GTAndroidLink.asi", "GTAndroidLink-tile.png", "mod.json"]:
         raise SystemExit(f"Release package is not the plugin with its tile picture and mod.json: {entries}")
+    if "android" in manager.name.lower():
+        raise SystemExit("The release file's name must not say 'android': a mod manager reads that as a phone build")
     if archive.read("GTAndroidLink.asi") != Path("GTAndroidLink.asi").read_bytes():
         raise SystemExit("Release package does not hold the plugin that was just built")
     if archive.read("GTAndroidLink-tile.png") != Path("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png").read_bytes():
@@ -160,4 +169,4 @@ if not manual.is_file():
 print("Validated the release file, the ViceHook package shape, its metadata, the manual package and the phone-icon payload.")
 PY
 
-echo "Made dist/$name.zip (the release file), dist/$name-vicehook.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"
+echo "Made dist/$rel.zip (the release file), dist/$name-vicehook.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"
