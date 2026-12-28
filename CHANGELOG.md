@@ -1,3 +1,9 @@
+## 1.2.6 - Neon City icon refresh and Palm version consistency
+
+- Replaced the previous generic Android artwork with the supplied Neon City artwork.
+- The build derives the repository/manager icon and the rounded, transparent-corner in-game tile from the same artwork, keeping the tile in the game's native rounded-square style.
+- Bumped the plugin's Windows `ProductVersion`, `mod.json`, `vicemod.json` and PortWatch metadata together to `1.2.6`. Palm can read the installed `.asi` version from its Windows version resource, while the GitHub release tag supplies the update version.
+
 # Changelog
 
 ## 1.2.5 - the release file 1.2.4's notes described
