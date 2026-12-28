@@ -425,6 +425,10 @@ float measuredWidth(const std::string& s, float size, int font) {
 
 std::string truncateToWidth(const std::string& s, float maxWidth, float size, int font) {
     if (s.empty() || maxWidth <= 0.0f) return s;
+    // Cut a little before the edge: the measure reads narrower than the game
+    // draws (worse for accented letters), so a text that only just fits by the
+    // numbers still ran past the edge it was cut to.
+    maxWidth *= 0.96f;
     float w = measuredWidth(s, size, font);
     if (w <= maxWidth) return s;
     const std::string ell = "\xE2\x80\xA6";  // ...
