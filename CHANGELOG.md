@@ -18,12 +18,15 @@
   app on the phone, and the 1.2.x reader let all of them through, so a system
   update or a finished download came up as a card in the middle of a game. The
   app's name is now taken from the toast's first line, where the phone puts it,
-  instead of "Phone Link" for all of them; and `[filter] source=0` keeps to
-  WhatsApp, Instagram, Telegram, Messages, Messenger, Snapchat, TikTok, Discord,
-  Signal and the like. `source=1` shows every app Phone Link mirrors and
-  `source=2` every Windows toast. **`source` has changed meaning:** an INI from
-  an older version that says `source=1` now shows every phone app; set it to 0
-  for the social apps only.
+  instead of "Phone Link" for all of them; a toast whose words name one of
+  these apps counts as well, so WhatsApp still comes through when the reader
+  does not recognise Phone Link's handler on a Windows build; and
+  `[filter] source=0` keeps to WhatsApp, Instagram, Telegram, Messages,
+  Messenger, Snapchat, TikTok, Discord, Signal and the like. `source=1` shows
+  every app Phone Link mirrors and `source=2` every Windows toast.
+  **`source` has changed meaning:** an INI from an older version that says
+  `source=1` now shows every phone app; set it to 0 for the social apps only.
+  With `[debug] dump=1` the log names the apps that were kept off the phone.
 - **A reply after the toast is gone.** A toast is on screen for a few seconds,
   and by the time the player has read it on the phone and typed an answer it is
   gone, so the reply ended on the clipboard. In Auto mode the mod now opens the
@@ -36,6 +39,21 @@
   for a plugin's tile, so the plugin draws it; it was a pill with an outline,
   which looked unlike the plain labels under the game's apps. It is plain white
   text in the game's UI font now.
+- **The tile can carry the Neon City picture, with no texture mod.** The release
+  zip holds `GTAndroidLink.asi` and `GTAndroidLink-tile.png` together; Palm puts
+  both in the mods folder. With `[general] icon=custom` the plugin asks ViceHook
+  to swap that picture into the phone's stock placeholder icon
+  (`textureReplace`), the way the earlier optional vicerpf package did, but from
+  the one file Palm installs. The picture is cut from the Neon City artwork
+  around its centre with rounded corners, like a phone app icon. Experimental:
+  the placeholder picture is shared by every plugin tile, and a build whose
+  placeholder is not the picture's size may refuse the swap; the log and
+  ViceHook.log say so, and the tile then keeps the placeholder. The optional
+  `-phone-icon.zip` for vicerpf is still built.
+- **A non-ASCII app name can no longer reach the game's text renderer
+  incomplete.** The app badge took the first byte of the app's name, which for
+  an accented letter or a Chinese name is half a character. It takes the whole
+  character now.
 - **The tile icon comes from the Neon City artwork.** `tools/render-icons.sh`
   cuts the phone tile, the repository icon and the banner from
   `assets/GTAndroidLink-neon-city.png` when it is in the tree, cropping a wide
