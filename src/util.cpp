@@ -384,6 +384,24 @@ void vlogf(const char* fmt, ...) {
 
 namespace {
 
+thread_local const char* tl_stage = nullptr;
+thread_local bool tl_ours = false;
+
+}  // namespace
+
+void setStage(const char* s) { tl_stage = s; }
+
+const char* stage() { return tl_stage ? tl_stage : "start"; }
+
+void nameThisThread(const char* role) {
+    tl_ours = true;
+    tl_stage = role;
+}
+
+bool threadIsOurs() { return tl_ours; }
+
+namespace {
+
 // The game reports text narrower than it draws it, and by more than a few
 // percent on some fonts. A width used for layout is therefore the larger of
 // what it reports and an estimate from the number of characters, so text is
