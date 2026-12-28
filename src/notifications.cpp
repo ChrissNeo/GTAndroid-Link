@@ -764,3 +764,5 @@ bool Store::poll() {
     }
     return !added.empty();
 }
+
+}  // namespace vs
