@@ -198,6 +198,7 @@ const char* replyName(int mode) {
     switch (mode) {
         case 1: return "Toast only";
         case 2: return "Clipboard only";
+        case 3: return "Off";
         default: return "Auto";
     }
 }
