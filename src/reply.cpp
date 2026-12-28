@@ -27,6 +27,7 @@ struct Ctx {
     std::string app, title, body;
     std::wstring text;
     bool allowCenter = true;  // reply mode 1 (toast only) leaves the centre alone
+    bool loggedNames = false;  // what the windows held is said once per send
 };
 
 struct Ua {
@@ -119,8 +120,15 @@ std::wstring elemClass(IUIAutomationElement* e) {
 
 bool isWindowCandidate(IUIAutomationElement* w) {
     const std::wstring cls = elemClass(w);
+    // Toasts and the notification centre live in windows of these classes:
+    // CoreWindow covers the toast host and Windows 10's centre, and Windows 11
+    // keeps its centre in an XAML island of Explorer's (XamlExplorerHost-
+    // IslandWindow). Leaving that one out meant the centre was never searched,
+    // which is where a notification is once its toast is gone - and so no
+    // reply box was ever found after the first seconds.
     return cls.find(L"CoreWindow") != std::wstring::npos ||
-           cls.find(L"ShellExperienceHost") != std::wstring::npos;
+           cls.find(L"ShellExperienceHost") != std::wstring::npos ||
+           cls.find(L"ExplorerHost") != std::wstring::npos;
 }
 
 bool buttonsOf(IUIAutomationElement* container, IUIAutomationCondition* cond,
@@ -139,11 +147,19 @@ std::wstring squeeze(const std::wstring& s) {
 }
 
 bool matchesText(const std::wstring& text, const std::wstring& title, const std::wstring& body) {
-    if (title.size() >= 2 && containsIW(text, title)) return true;
+    // The centre and a toast name a notification by its parts, but a long
+    // one is cut with an ellipsis, so a full prefix can stop matching before
+    // the cut: try shorter and shorter prefixes, and the sender's name
+    // squeezed of its spaces too, before saying the notification is not here.
+    if (title.size() >= 2) {
+        if (containsIW(text, title) || containsIW(squeeze(text), squeeze(title))) return true;
+    }
     if (body.size() >= 6) {
-        const std::wstring prefix = body.substr(0, (std::min)(size_t(28), body.size()));
-        if (containsIW(text, prefix)) return true;
-        if (containsIW(squeeze(text), squeeze(prefix))) return true;
+        for (size_t take : {28u, 18u, 12u, 8u}) {
+            if (take > body.size()) continue;
+            const std::wstring prefix = body.substr(0, take);
+            if (containsIW(text, prefix) || containsIW(squeeze(text), squeeze(prefix))) return true;
+        }
     }
     return false;
 }
@@ -182,7 +198,7 @@ const wchar_t* const* replyNames() {
         L"R\x233pondre",                                                      // Répondre
         L"Rispondi", L"Odpov\x11B\x100", L"V\x1E1b\x1EDF", L"Besvar",
         L"\x041E\x0442\x0432\x0435\x0442\x0438\x0442\x044C",  // Ответить
-        L"\x56DE\x590D", L"\x56DE\x8986"                      // 回复
+        L"\x56DE\x590D", L"\x56DE\x8986"                      // 回复, 回覆
     };
     return kNames;
 }
@@ -305,8 +321,10 @@ bool answerInContainer(Ua& ua, IUIAutomationElement* container, const std::wstri
     return sent;
 }
 
-// Finds the notification whose text matches in a window and answers it.
-bool replyInWindow(Ua& ua, IUIAutomationElement* w, const Ctx& ctx) {
+// Finds the notification whose text matches in a window and answers it. When
+// nothing matches, it says what the window held, once per send, so a report
+// names what the reply box was looked for in.
+bool replyInWindow(Ua& ua, IUIAutomationElement* w, Ctx& ctx) {
     IUIAutomationElementArray* all = nullptr;
     if (FAILED(w->FindAll(TreeScope_Descendants, ua.all, &all)) || !all) return false;
     int n = 0;
@@ -321,6 +339,7 @@ bool replyInWindow(Ua& ua, IUIAutomationElement* w, const Ctx& ctx) {
     }
 
     IUIAutomationElement* anchor = nullptr;
+    std::vector<std::wstring> whatIsThere;  // named elements, for the log
     for (int i = 0; i < n && !anchor; ++i) {
         IUIAutomationElement* e = nullptr;
         if (FAILED(all->GetElement(i, &e)) || !e) continue;
@@ -328,10 +347,26 @@ bool replyInWindow(Ua& ua, IUIAutomationElement* w, const Ctx& ctx) {
         if (!name.empty() && matchesText(name, titleW, bodyW)) {
             anchor = e;
         } else {
+            if (!name.empty() && whatIsThere.size() < 8) whatIsThere.push_back(name);
             e->Release();
         }
     }
     all->Release();
+    if (!anchor) {
+        // The centre names its notifications its own way on each Windows
+        // build; one line of what it held says that way in the log, and the
+        // next report can name why a match was missed.
+        if (!ctx.loggedNames) {
+            ctx.loggedNames = true;
+            std::string names;
+            for (const auto& nm : whatIsThere) {
+                if (!names.empty()) names += " | ";
+                names += utf8Prefix(wideToUtf8(nm), 60);
+            }
+            vlog("reply: a " + wideToUtf8(elemClass(w)) + " window with " + std::to_string(n) +
+                 " elements held: " + (names.empty() ? std::string("(nothing named)") : names));
+        }
+    }
     if (!anchor) {
         // The words did not match, but if the window holds exactly one reply box
         // it can only be this notification's: use it rather than give up.
@@ -437,8 +472,16 @@ IUIAutomationElement* notificationCenterButton(Ua& ua) {
                     bool hit = false;
                     if (SUCCEEDED(b->get_CurrentAutomationId(&id)) && id) {
                         hit = _wcsicmp(id, L"NotificationCenterButton") == 0 ||
-                              _wcsicmp(id, L"ActionCenterButton") == 0;
+                              _wcsicmp(id, L"ActionCenterButton") == 0 ||
+                              _wcsicmp(id, L"SystemClockButton") == 0 ||
+                              _wcsicmp(id, L"SystemNotificationCenterButton") == 0;
                         SysFreeString(id);
+                    }
+                    if (!hit) {
+                        // Windows 11's clock button carries another id on some
+                        // builds; its name still says what it opens.
+                        const std::wstring name = elemName(b);
+                        hit = containsIW(name, L"notific");
                     }
                     if (hit) found = b;  // kept for the caller, who releases it
                     else b->Release();
@@ -452,7 +495,7 @@ IUIAutomationElement* notificationCenterButton(Ua& ua) {
     return found;
 }
 
-bool replyOnce(Ua& ua, const Ctx& ctx) {
+bool replyOnce(Ua& ua, Ctx& ctx) {
     IUIAutomationElementArray* windows = nullptr;
     if (FAILED(ua.root->FindAll(TreeScope_Children, ua.all, &windows)) || !windows) return false;
 
@@ -507,8 +550,8 @@ DWORD WINAPI replyThread(void* p) {
             const bool opened = centre && invokeButton(centre);
             vlog(opened ? "reply: opened the notification centre"
                         : "reply: the taskbar's notification centre button was not found");
-            if (opened) Sleep(700);
-            for (int attempt = 0; attempt < 3 && r.kind != ReplyResult::Sent; ++attempt) {
+            if (opened) Sleep(900);
+            for (int attempt = 0; attempt < 4 && r.kind != ReplyResult::Sent; ++attempt) {
                 if (attempt > 0) Sleep(300);
                 if (replyOnce(ua, *ctx)) {
                     r.kind = ReplyResult::Sent;
