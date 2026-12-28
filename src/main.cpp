@@ -106,14 +106,40 @@ uint32_t appId() {
     return id;
 }
 
+bool g_tileIconTried = false;
+
+// [general] icon=custom puts the Neon City picture on the tile without a
+// texture mod: ViceHook swaps GTAndroidLink-tile.png (beside the plugin; the
+// release zip carries it) into the phone's stock placeholder picture, which is
+// the picture the tile uses. Experimental: the placeholder is shared, so every
+// tile that uses it shows the picture, and a build whose placeholder is not
+// the picture's size may refuse it; ViceHook.log says when the swap was refused,
+// and the tile then keeps the placeholder.
+void tryCustomTileIcon() {
+    if (g_tileIconTried) return;
+    g_tileIconTried = true;
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(g_module, path, MAX_PATH);
+    std::wstring png = path;
+    const size_t slash = png.find_last_of(L"\\/");
+    png = (slash == std::wstring::npos ? std::wstring() : png.substr(0, slash + 1)) +
+           L"GTAndroidLink-tile.png";
+    const int id = textureReplace("data/ttdb/ui/ttdb_ui.ttpf", kIconDefault,
+                                  vs::wideToUtf8(png).c_str());
+    vlog(id ? "tile icon: the Neon City picture is swapped into the phone's placeholder icon"
+            : "tile icon: ViceHook could not swap the picture in (ViceHook.log says why); the placeholder stays");
+}
+
 uint64_t iconSetting() {
     char buf[32];
     configGetString("general", "icon", "default", buf, (int)sizeof(buf));
     const std::string s = vs::toLower(buf);
     if (s == "messages") return kIconMessages;
     if (s == "camera") return kIconCamera;
-    // Install the optional vicerpf phone-icon package before selecting this.
-    if (s == "custom") return vs::name64("app_icon_gtandroidlink");
+    if (s == "custom") {
+        tryCustomTileIcon();
+        return kIconDefault;  // the placeholder, which now holds the picture
+    }
     return kIconDefault;
 }
 
