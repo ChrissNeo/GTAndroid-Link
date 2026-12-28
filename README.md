@@ -64,7 +64,7 @@ The [latest release](https://github.com/ChrissNeo/GTAndroid-Link/releases/latest
 carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi`, the
 tile picture `GTAndroidLink-tile.png` and `mod.json` at its root and nothing
 else. For this version:
-[GTAndroidLink-1.2.5.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.5/GTAndroidLink-1.2.5.zip).
+[GTAndroidLink-1.2.6.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.6/GTAndroidLink-1.2.6.zip).
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
 `-vicehook.zip` (the plugin with `vicemod.json` and `asi/` for ViceHook's own
@@ -107,7 +107,7 @@ from source with `./tools/make-dist.sh` and install the `-vicehook.zip` it
 writes:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.2.5-vicehook.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.2.6-vicehook.zip
 ```
 
 ### With Palm or another mod manager
@@ -120,8 +120,8 @@ this one:
 - **Add the repository as a source**: in Palm, Settings > Mod sources, paste
   `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
   from this repository's releases, with Palm's checks first.
-- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.5.zip` anywhere
-  on Palm. The plugin's file states its version (`ProductVersion 1.2.5`), so the
+- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.6.zip` anywhere
+  on Palm. The plugin's file states its version (`ProductVersion 1.2.6`), so the
   tile shows it, and once its **Change source** points at this repository,
   updates are offered the same way.
 
@@ -412,7 +412,7 @@ release when the version in `vicemod.json` is new.
 - **[ChrissNeo](https://github.com/ChrissNeo)** - project owner, testing,
   requirements and releases.
 - **Z.ai's GLM assistant** - the original plugin through v1.1.2, the 1.2.3
-  layout, filter, read-state and reply fixes, and the 1.2.4 and 1.2.5 crash
+  layout, filter, read-state and reply fixes, and the 1.2.4 and 1.2.6 crash
   note, version resource and Palm packaging.
 - **OpenAI ChatGPT** - the v1.1.3 and v1.1.4 maintenance patches.
 - **Perplexity** - the v1.1.6 to v1.2.2 phone redraw, packaging and
