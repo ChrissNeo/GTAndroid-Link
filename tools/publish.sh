@@ -11,7 +11,7 @@ ver="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' vicemod.json | head -1)"
 base="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/gtandroidlink/${ver}"
 published=0
 
-for f in dist/GTAndroidLink-"$ver".zip dist/GTAndroidLink-"$ver"-manual.zip \
+for f in dist/GTAL-"$ver".zip dist/GTAndroidLink-"$ver"-manual.zip \
          dist/GTAndroidLink-"$ver"-phone-icon.zip dist/GTAndroidLink-"$ver"-source.zip; do
     [ -f "$f" ] || { echo "missing $f (build job didn't run first?)" >&2; exit 1; }
     name="$(basename "$f")"
@@ -25,5 +25,5 @@ for f in dist/GTAndroidLink-"$ver".zip dist/GTAndroidLink-"$ver"-manual.zip \
 done
 
 echo "Download them from Deploy > Package Registry, or:"
-echo "${base}/GTAndroidLink-${ver}-manual.zip"
+echo "${base}/GTAL-${ver}.zip"
 echo "Published ${published} new files."
