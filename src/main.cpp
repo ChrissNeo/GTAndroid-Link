@@ -89,6 +89,59 @@ int g_cardOnPhone = 0;  // the card whose page the phone is showing
 vs::LinkState g_lastState = vs::LinkState::NoWindows;
 int64_t g_lastStatusLog = 0;
 
+// ---- crash diagnostics -------------------------------------------------------
+// A first-chance handler that notes, once, where the process died: the
+// exception, how far into GTAndroidLink.asi it happened, the thread, and what
+// that thread was doing at that moment. The note goes to GTAndroidLink-crash.txt
+// beside the plugin; the handler never swallows the crash, so the game handles
+// it exactly as it would have. Without the note a report can only say "the game
+// crashed with the mod installed", and the part that was running cannot be
+// named.
+PVOID g_crashHandler = nullptr;
+uintptr_t g_moduleBase = 0;
+uintptr_t g_moduleSize = 0;
+
+LONG CALLBACK crashNote(EXCEPTION_POINTERS* ep) {
+    const DWORD code = ep->ExceptionRecord->ExceptionCode;
+    const bool fatal = code == EXCEPTION_ACCESS_VIOLATION || code == EXCEPTION_IN_PAGE_ERROR ||
+                       code == EXCEPTION_ILLEGAL_INSTRUCTION || code == EXCEPTION_PRIV_INSTRUCTION ||
+                       code == EXCEPTION_DATATYPE_MISALIGNMENT || code == EXCEPTION_STACK_OVERFLOW ||
+                       code == 0xC0000409;
+    if (!fatal) return EXCEPTION_CONTINUE_SEARCH;
+    const uintptr_t addr = (uintptr_t)ep->ExceptionRecord->ExceptionAddress;
+    const bool inside = g_moduleBase && addr >= g_moduleBase && addr < g_moduleBase + g_moduleSize;
+    if (!inside && !vs::threadIsOurs()) return EXCEPTION_CONTINUE_SEARCH;
+    static volatile LONG noted = 0;
+    if (InterlockedExchange(&noted, 1)) return EXCEPTION_CONTINUE_SEARCH;
+
+    wchar_t path[MAX_PATH] = {};
+    GetModuleFileNameW(g_module, path, MAX_PATH);
+    std::wstring file(path);
+    const size_t slash = file.find_last_of(L"\\/");
+    if (slash != std::wstring::npos) file.resize(slash + 1);
+    file += L"GTAndroidLink-crash.txt";
+    char buf[640];
+    const int n = snprintf(buf, sizeof(buf),
+        "GTAndroid Link 1.2.4 - the game crashed while it was running.\r\n"
+        "Exception 0x%08lX at address %p.\r\n"
+        "It happened %s GTAndroidLink.asi at offset 0x%llX.\r\n"
+        "Thread %lu was: %s.\r\n"
+        "Please send this file with GTAndroidLink.log and ViceHook.log to the\r\n"
+        "author, so the crash can be named and fixed.\r\n",
+        (unsigned long)code, ep->ExceptionRecord->ExceptionAddress,
+        inside ? "inside" : "outside",
+        (unsigned long long)(inside ? addr - g_moduleBase : 0),
+        (unsigned long)GetCurrentThreadId(), vs::stage());
+    HANDLE h = CreateFileW(file.c_str(), GENERIC_WRITE, 0, nullptr, CREATE_ALWAYS,
+                           FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (h != INVALID_HANDLE_VALUE) {
+        DWORD wrote = 0;
+        WriteFile(h, buf, (DWORD)n, &wrote, nullptr);
+        CloseHandle(h);
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+
 struct Cfg {
     int pollMs = 1500;
     int maxItems = 60;
@@ -658,6 +711,7 @@ void loadConfig() {
     f.instagram = g_cfg.instagram;
     f.other = g_cfg.other;
     f.maxItems = g_cfg.maxItems;
+    f.dump = configGetInt("debug", "dump", 0) != 0;
     g_store.configure(f);
     g_reply.configure(g_cfg.replyMode);
 
@@ -807,9 +861,12 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.2.3 starting");
+    vs::nameThisThread("the phone app");
+    vs::setStage("starting: reading the settings and adding the tile");
+    vlog("GTAndroid Link 1.2.4 starting");
     loadConfig();  // adds the tile with the configured icon
 
+    vs::setStage("starting: the phone events and the ViceMenu page");
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);
     eventSubscribe(g_module, "phone_card", onPhoneCard, nullptr);
     phoneFocusedApp();  // starts looking at the phone
@@ -880,14 +937,17 @@ void scriptMain() {
 
     int lastVersion = configVersion();
     for (;;) {
+        vs::setStage("waiting for the settings file to change");
         const int version = configVersion();
         if (version != lastVersion) {
             lastVersion = version;
             loadConfig();
         }
 
+        vs::setStage("placing the game's own text-message cards");
         placeCards();
 
+        vs::setStage("updating the tile's red dot");
         const size_t unread = g_store.unread();
         if (unread != g_lastUnread) {
             g_lastUnread = unread;
@@ -932,6 +992,7 @@ void scriptMain() {
         }
 
         const bool focus = phoneFocusedApp() == appId() && phoneScreenOpen();
+        vs::setStage("asking the phone what it is showing");
         if (!focus) {
             g_selected = false;
             if (g_ui.composer) closeComposer();
@@ -962,6 +1023,7 @@ void scriptMain() {
         // The pad: read it on the script thread, keep it from the game while
         // the app is up, and act on the buttons that went down this frame.
         VhPad pad{};
+        vs::setStage("reading the pad");
         const BOOL havePad = getPadState(&pad);
         g_padKind = havePad ? getPadKind() : 0;
         g_ui.padKind = g_padKind;
@@ -981,6 +1043,7 @@ void scriptMain() {
         // one goes back, as the game's own apps take it.
         VhMouse mouse{};
         mouse.size = sizeof(VhMouse);
+        vs::setStage("reading the mouse");
         if (getMouseState(&mouse)) {
             const int wheel = mouse.wheel - g_mouseWheelPrev;
             g_mouseWheelPrev = mouse.wheel;
@@ -1068,6 +1131,7 @@ void scriptMain() {
         g_ui.replyMode = g_cfg.replyMode;
 
         int staleLayer = 0;
+        vs::setStage("building the phone screen");
         if (g_screenActive) {
             const int caret = (int)((vs::nowMs() / 400) % 2);
             if (recorded != g_ui.version || recordedCaret != caret) {
@@ -1082,6 +1146,7 @@ void scriptMain() {
         }
 
         int show = 0;
+        vs::setStage("showing the phone screen");
         if (focus && g_selected && screenLayer && !g_cardOnPhone) show = screenLayer;
         else if (focus && !g_selected && nameLayer && !g_cardOnPhone) show = nameLayer;
         // hudTextCard temporarily owns this plugin's phone layer. Calling
@@ -1105,6 +1170,13 @@ void scriptMain() {
 BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
     if (reason == DLL_PROCESS_ATTACH) {
         g_module = module;
+        // Where this plugin's own code lies, so a crash note can say how far
+        // into the plugin a fault was.
+        const IMAGE_DOS_HEADER* dos = (const IMAGE_DOS_HEADER*)module;
+        const IMAGE_NT_HEADERS* nt = (const IMAGE_NT_HEADERS*)((const BYTE*)module + dos->e_lfanew);
+        g_moduleBase = (uintptr_t)module;
+        g_moduleSize = nt->OptionalHeader.SizeOfImage;
+        g_crashHandler = AddVectoredExceptionHandler(1, crashNote);
         scriptRegister(module, scriptMain);
         keyboardHandlerRegister(onKey);
     } else if (reason == DLL_PROCESS_DETACH) {
@@ -1122,6 +1194,10 @@ BOOL APIENTRY DllMain(HMODULE module, DWORD reason, LPVOID) {
         g_reply.stop();
         keyboardHandlerUnregister(onKey);
         scriptUnregister(module);
+        if (g_crashHandler) {
+            RemoveVectoredExceptionHandler(g_crashHandler);
+            g_crashHandler = nullptr;
+        }
     }
     return TRUE;
 }
