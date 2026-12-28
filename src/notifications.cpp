@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cstdio>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -232,6 +233,25 @@ bool looksLikePhoneLink(const std::string& primary, const std::string& secondary
            hay.find("phonelink") != std::string::npos || hay.find("phonenumber") != std::string::npos;
 }
 
+// A known messaging app named anywhere in a toast's row: its handler ids, its
+// package name, or the toast's own words. "Messages" and its kin are left
+// out on purpose - the word is too common to trust outside a line of its own.
+std::string knownAppIn(const std::string& hay) {
+    const std::string h = toLower(hay);
+    if (h.find("whatsapp") != std::string::npos) return "WhatsApp";
+    if (h.find("instagram") != std::string::npos) return "Instagram";
+    if (h.find("telegram") != std::string::npos) return "Telegram";
+    return std::string();
+}
+
+// Newer Phone Link builds lead every mirrored toast with the phone's own
+// name (the one the player gave the phone), where older ones lead with the
+// phone app's name. The name most phone toasts start with, once several
+// different toasts share it, is the phone's: remembered here. Only the poll
+// worker touches it, and it holds pollMutex_, so no lock of its own.
+std::string g_phoneNameLine;
+std::map<std::string, int> g_firstLineCounts;
+
 // The apps a phone's notification shade is for. Phone Link mirrors every app
 // on the phone, and a system update or a finished download is noise in a
 // game, so [filter] source=0 keeps to these.
@@ -302,23 +322,29 @@ size_t Store::unread() const {
 }
 
 bool Store::markAllRead() {
+    // Read means gone, the way a phone's shade takes what was read away with
+    // it: the whole list goes, not only its unread mark.
     std::lock_guard<std::mutex> lock(m_);
-    bool changed = false;
-    for (auto& i : items_) {
-        if (i.unread) {
-            i.unread = false;
-            changed = true;
-        }
-    }
-    if (changed) ++version_;
-    return changed;
+    if (items_.empty()) return false;
+    for (const auto& n : items_) gone_.insert(n.id);
+    items_.clear();
+    popups_.clear();
+    ++version_;
+    return true;
 }
 
 bool Store::markRead(int64_t id) {
+    // Takes the one notification off the list, read as gone. The id is
+    // remembered as one not to list again, so a later read of the same
+    // database row does not put it back.
     std::lock_guard<std::mutex> lock(m_);
-    for (auto& i : items_) {
-        if (i.id == id && i.unread) {
-            i.unread = false;
+    for (auto it = items_.begin(); it != items_.end(); ++it) {
+        if (it->id == id) {
+            items_.erase(it);
+            gone_.insert(id);
+            popups_.erase(std::remove_if(popups_.begin(), popups_.end(),
+                                         [id](const Notif& n) { return n.id == id; }),
+                          popups_.end());
             ++version_;
             return true;
         }
@@ -584,22 +610,46 @@ bool Store::poll() {
 
         const bool phoneLink = looksLikePhoneLink(primary, secondary) ||
                                containsI(payload, "yourphone") || containsI(payload, "crossdevice");
-        if (phoneLink) foundPhoneLink = true;
+        if (phoneLink) {
+            foundPhoneLink = true;
+            if (g_phoneNameLine.empty() && !lines.empty()) ++g_firstLineCounts[trim(lines[0])];
+        }
 
-        // Phone Link toasts carry the phone app's name as their first line
-        // ("WhatsApp", "Messages", ...). That line names the app; the handler
-        // only says "Phone Link" for all of them.
-        size_t firstLine = 0;
-        if (phoneLink && lines.size() >= 2) firstLine = 1;
-        std::string app = appName(primary, secondary, payload);
-        if (phoneLink && firstLine) app = appFromLine(lines[0]);
+        // The phone app behind a toast. A known app's name ("WhatsApp" and
+        // the rest) is looked for anywhere in the row first, so a toast from
+        // Windows' own WhatsApp lands in its tab whatever shape the phone's
+        // mirrored toasts come in. Then the phone's toast shapes: some
+        // Windows builds lead with the phone app's own name, newer ones with
+        // the phone's own name (the same one the handler's PrimaryId
+        // carries); either way that first line is not the sender, and the
+        // sender starts on the second line.
+        std::string app = knownAppIn(primary + " " + secondary + " " + payload);
+        const std::string first0 = trim(lines.empty() ? std::string() : lines[0]);
+        const bool firstIsPhoneLine = phoneLink && lines.size() >= 2 && !first0.empty() &&
+                                      (containsI(primary, first0) ||
+                                       (!g_phoneNameLine.empty() && first0 == g_phoneNameLine) ||
+                                       (!app.empty() && containsI(first0, app)));
+        size_t firstLine = firstIsPhoneLine ? 1 : 0;
+        if (app.empty()) {
+            if (phoneLink && firstLine) {
+                app = "Phone Link";  // the sender follows; nothing named the app
+            } else if (phoneLink && lines.size() >= 2) {
+                // An older toast: the app's own name first, where the phone
+                // puts it.
+                app = appFromLine(lines[0]);
+                firstLine = 1;
+            } else {
+                app = appName(primary, secondary, payload);
+            }
+        }
 
-        // What is shown. source 0: the social and messaging apps only, which is
-        // what a phone's shade is for. The app is named from the toast, and a
-        // toast whose words name one of these apps counts as well, so WhatsApp
-        // still comes through when the reader does not recognise Phone Link's
-        // handler on a Windows build. source 1: every app Phone Link mirrors.
-        // source 2: every Windows toast. The per-app switches still apply.
+        // What is shown. source 0: the social and messaging apps only, which
+        // is what a phone's shade is for. The app is named from the toast,
+        // and a toast whose words name one of these apps counts as well.
+        // source 1: every app Phone Link mirrors - and the social apps from
+        // Windows itself too, so a WhatsApp answered on the PC, which keeps
+        // the phone quiet, is not lost. source 2: every Windows toast. The
+        // per-app switches still apply.
         const bool social = isSocialApp(app) || isSocialApp(payload);
         if (cfg.source == 0 && !social) {
             if (dump && rawLogged < 10) {
@@ -608,7 +658,7 @@ bool Store::poll() {
             }
             continue;
         }
-        if (cfg.source == 1 && !phoneLink) continue;
+        if (cfg.source == 1 && !phoneLink && !social) continue;
 
         if (app == "WhatsApp" && !cfg.whatsapp) continue;
         if (app == "Instagram" && !cfg.instagram) continue;
@@ -646,6 +696,25 @@ bool Store::poll() {
         found.push_back(n);
     }
     g_sql.finalize(st);
+
+    // Learn the phone's own name, the line its toasts most often start with:
+    // once several different toasts share it, it is the phone's name and not
+    // an app's (a known app is named by its row anyway, so mistaking one
+    // changes no label but the first line it occupies).
+    if (g_phoneNameLine.empty()) {
+        std::string best;
+        int bestN = 0;
+        for (const auto& kv : g_firstLineCounts)
+            if (kv.second > bestN) {
+                best = kv.first;
+                bestN = kv.second;
+            }
+        if (bestN >= 3) {
+            g_phoneNameLine = best;
+            vlog("phone toasts start with the phone's own name: " + best);
+        }
+        g_firstLineCounts.clear();
+    }
 
     // Phone Link's own handler in the database proves the phone is linked, even
     // before the first notification arrives.
@@ -719,8 +788,8 @@ bool Store::poll() {
         for (int64_t id : live) dbSeen_.insert(id);
 
         // The query stops at 200 rows, so when it comes back full the oldest
-        // rows may be missing and anything at or below them may still be in the
-        // database. Only rows above that cut are judged.
+        // rows may be missing and anything at or below them may still be in
+        // the database. Only rows above that cut are judged.
         const bool wholeTable = found.size() < 200;
         const bool readWasReal = !found.empty();  // an empty read proves nothing
         const size_t before = items_.size();
