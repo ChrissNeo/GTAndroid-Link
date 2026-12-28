@@ -122,7 +122,7 @@ LONG CALLBACK crashNote(EXCEPTION_POINTERS* ep) {
     file += L"GTAndroidLink-crash.txt";
     char buf[640];
     const int n = snprintf(buf, sizeof(buf),
-        "GTAndroid Link 1.2.4 - the game crashed while it was running.\r\n"
+        "GTAndroid Link 1.2.5 - the game crashed while it was running.\r\n"
         "Exception 0x%08lX at address %p.\r\n"
         "It happened %s GTAndroidLink.asi at offset 0x%llX.\r\n"
         "Thread %lu was: %s.\r\n"
@@ -863,7 +863,7 @@ void placeCards() {
 void scriptMain() {
     vs::nameThisThread("the phone app");
     vs::setStage("starting: reading the settings and adding the tile");
-    vlog("GTAndroid Link 1.2.4 starting");
+    vlog("GTAndroid Link 1.2.5 starting");
     loadConfig();  // adds the tile with the configured icon
 
     vs::setStage("starting: the phone events and the ViceMenu page");
