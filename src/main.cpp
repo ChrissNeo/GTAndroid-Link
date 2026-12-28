@@ -96,7 +96,7 @@ struct Cfg {
     bool badge = true;
     bool openPhone = true;
     int replyMode = 0;
-    int source = 1;
+    int source = 0;
     bool whatsapp = true, instagram = true, other = true;
 };
 Cfg g_cfg;
@@ -620,8 +620,8 @@ void loadConfig() {
     g_cfg.openPhone = configGetBool("general", "open_phone", TRUE) != FALSE;
     g_cfg.replyMode = configGetInt("reply", "mode", 0);
     if (g_cfg.replyMode < 0 || g_cfg.replyMode > 3) g_cfg.replyMode = 0;
-    g_cfg.source = configGetInt("filter", "source", 1);
-    if (g_cfg.source < 0 || g_cfg.source > 2) g_cfg.source = 1;
+    g_cfg.source = configGetInt("filter", "source", 0);
+    if (g_cfg.source < 0 || g_cfg.source > 2) g_cfg.source = 0;
     g_cfg.whatsapp = configGetBool("filter", "whatsapp", TRUE) != FALSE;
     g_cfg.instagram = configGetBool("filter", "instagram", TRUE) != FALSE;
     g_cfg.other = configGetBool("filter", "other", TRUE) != FALSE;
@@ -781,7 +781,7 @@ void placeCards() {
 }
 
 void scriptMain() {
-    vlog("GTAndroid Link 1.2.2 starting");
+    vlog("GTAndroid Link 1.2.3 starting");
     loadConfig();  // adds the tile with the configured icon
 
     eventSubscribe(g_module, "phone_select", onPhoneSelect, nullptr);
@@ -827,7 +827,7 @@ void scriptMain() {
         it.size = sizeof(VhMenuItem);
         it.kind = VH_ITEM_CHOICE;
         it.label = "Notifications from";
-        it.options = "Phone Link only\nPhone Link + WhatsApp/Instagram\nAll Windows toasts";
+        it.options = "Social apps only\nAll phone apps\nAll Windows toasts";
         it.value = g_cfg.source;
         it.callback = cbSource;
         g_itemSource = menuItemAdd(g_page, &it);
@@ -993,8 +993,8 @@ void scriptMain() {
                         constexpr float kTabY = 0.140f;
                         constexpr float kTabH = 0.062f;
                         constexpr float kListTop = 0.218f;
-                        constexpr float kRowPitch = 0.150f;
-                        constexpr float kRowH = 0.136f;
+                        constexpr float kRowPitch = 0.152f;  // as ui.cpp draws them
+                        constexpr float kRowH = 0.146f;
                         constexpr int kRows = 4;
                         constexpr int kTabs = 4;
                         const float gap = 0.014f;
