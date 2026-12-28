@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Makes the release packages in dist/:
-#   GTAndroidLink-<version>.zip             the one release file: the plugin, its tile picture and mod.json, for Palm
+#   GTAndroidLink-<version>.zip             canonical Palm release archive
+#   GTAL-<version>.zip                       byte-identical alias named in portwatch.json
 #   GTAndroidLink-<version>-vicehook.zip    the same plugin wrapped for ViceHook's installer
 #   GTAndroidLink-<version>-manual.zip      files to copy into a mods folder
 #   GTAndroidLink-<version>-phone-icon.zip  optional vicerpf phone-tile texture
@@ -13,7 +14,7 @@ cd "$(dirname "$0")/.."
 version=$(python3 -c 'import json; print(json.load(open("vicemod.json"))["version"])')
 name="GTAndroidLink-$version"
 mkdir -p dist
-rm -f "dist/$name.zip" "dist/$name-vicehook.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"
+rm -f "dist/$name.zip" "dist/GTAL-$version.zip" "dist/$name-vicehook.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"
 
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
@@ -32,6 +33,9 @@ cp GTAndroidLink.asi "$stage/"
 cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/GTAndroidLink-tile.png"
 cp mod.json "$stage/"
 (cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" GTAndroidLink.asi GTAndroidLink-tile.png mod.json)
+# PortWatch names this exact compatibility alias. Its contents are identical to
+# the canonical GitHub release archive above, so either link installs the same mod.
+cp "dist/$name.zip" "dist/GTAL-$version.zip"
 
 # The same plugin wrapped the way ViceHook's own installer wants it: vicemod.json
 # plus its asi/, scripts/<id>/ and data/ folders and nothing else. mod.json and
@@ -67,7 +71,7 @@ cp CMakeLists.txt build.bat build.sh README.md LICENSE THIRD_PARTY.md vicemod.js
 cp GTAndroidLink/GTAndroidLink.manifest.ini GTAndroidLink/GTAndroidLink.ini GTAndroidLink/install.bat "$stage/"
 cp -r src tools phone-icon "$stage/"
 mkdir -p "$stage/assets"
-cp assets/GTAndroidLink-neon-city.png "$stage/assets/"
+cp assets/GTAndroidLink-art.png assets/GTAndroidLink-icon.svg assets/GTAndroidLink-banner.svg "$stage/assets/"
 cp SDK/inc/main.h SDK/inc/types.h SDK/inc/nativecaller.h SDK/inc/natives.h "$stage/SDK/inc/"
 cp SDK/lib/ViceHook.lib "$stage/SDK/lib/"
 (cd "$stage" && zip -q -r "$OLDPWD/dist/$name-source.zip" .)
@@ -83,6 +87,7 @@ version = sys.argv[1]
 name = f"GTAndroidLink-{version}"
 dist = Path("dist")
 manager = dist / f"{name}.zip"
+compat = dist / f"GTAL-{version}.zip"
 vicehook = dist / f"{name}-vicehook.zip"
 manual = dist / f"{name}-manual.zip"
 phone_icon = dist / f"{name}-phone-icon.zip"
@@ -99,12 +104,24 @@ with zipfile.ZipFile(manager) as archive:
         raise SystemExit("Release package does not hold the plugin that was just built")
     if archive.read("GTAndroidLink-tile.png") != Path("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png").read_bytes():
         raise SystemExit("Release package does not hold the tile picture that was just rendered")
+    # The tile must be a true circle with transparency beyond its edge.
+    from PIL import Image
+    tile = Image.open("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png").convert("RGBA")
+    alpha = tile.getchannel("A")
+    if tile.size != (128, 128) or alpha.getpixel((0, 0)) != 0 or alpha.getpixel((64, 64)) != 255:
+        raise SystemExit("In-game tile is not a 128px transparent circle")
+    if '<circle cx="256" cy="256" r="256"' not in Path("assets/GTAndroidLink-icon.svg").read_text():
+        raise SystemExit("Repository SVG is not clipped to a circular app icon")
+
     # The manifest Palm reads must agree with the version being packaged.
     zipmod = json.loads(archive.read("mod.json"))
     if zipmod.get("version") != version or zipmod.get("spec") != 1:
         raise SystemExit("mod.json inside the release package is not the version being packaged")
     if zipmod.get("framework", {}).get("id") != "vicehook":
         raise SystemExit("mod.json inside the release package does not declare ViceHook")
+
+if not compat.is_file() or compat.read_bytes() != manager.read_bytes():
+    raise SystemExit("GTAL compatibility asset is missing or differs from the canonical release ZIP")
 
 # The plugin must state its own version: a file Palm did not install itself is
 # shown with the version it states, and without the resource Palm cannot tell
@@ -139,7 +156,7 @@ if manifest.get("version") != version or manifest.get("spec") != 1:
     raise SystemExit("mod.json version/spec mismatch")
 if manifest.get("framework", {}).get("id") != "vicehook":
     raise SystemExit("mod.json does not declare ViceHook")
-if portwatch.get("version") != version or portwatch.get("releaseAsset") != manager.name:
+if portwatch.get("version") != version or portwatch.get("releaseAsset") != compat.name:
     raise SystemExit("portwatch.json version/releaseAsset mismatch")
 if portwatch.get("installTarget") != "vodka-mods" or portwatch.get("files") != ["GTAndroidLink.asi"]:
     raise SystemExit("portwatch.json install target/files mismatch")
@@ -157,7 +174,7 @@ with zipfile.ZipFile(phone_icon) as archive:
 if not manual.is_file():
     raise SystemExit("Manual package was not created")
 
-print("Validated the release file, the ViceHook package shape, its metadata, the manual package and the phone-icon payload.")
+print("Validated the circular tile, canonical release ZIP, identical GTAL alias, ViceHook package, metadata, manual package and phone-icon payload.")
 PY
 
-echo "Made dist/$name.zip (the release file), dist/$name-vicehook.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"
+echo "Made dist/$name.zip, dist/GTAL-$version.zip (identical PortWatch alias), dist/$name-vicehook.zip, dist/$name-manual.zip, dist/$name-phone-icon.zip and dist/$name-source.zip"

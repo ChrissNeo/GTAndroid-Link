@@ -3,8 +3,8 @@
 #   2. packages the release zip and the local packaging variants with
 #      tools/make-dist.sh,
 #   3. uploads them as build artifacts (kept for 90 days), and
-#   4. when the version in vicemod.json has no release yet, publishes the one
-#      release file to a GitHub release cut at exactly the commit that was built.
+#   4. when the version in vicemod.json has no release yet, publishes the
+#      canonical release file and its byte-identical GTAL alias for PortWatch.
 # Bump the version in vicemod.json (and add a CHANGELOG section) to ship.
 name: Build
 
@@ -69,11 +69,12 @@ jobs:
             in_section { print }
           ' CHANGELOG.md > release-notes.md
           [ -s release-notes.md ] || echo "Windows/Phone Link notifications on the in-game phone. See the README for install and settings." > release-notes.md
-          # The release carries one file: a plugin at the root of an archive is
-          # what Palm installs as a native mod, and a single asset leaves it
-          # nothing to choose between. The other zips stay build artifacts.
+          # The canonical package is also attached as GTAL-$version.zip because
+          # that is the exact asset named by portwatch.json. The two archives
+          # are byte-identical and contain the same single installable mod.
           gh release create "$tag" \
             --target "$GITHUB_SHA" \
             --title "GTAndroid Link $tag" \
             --notes-file release-notes.md \
-            "dist/GTAndroidLink-$version.zip"
+            "dist/GTAndroidLink-$version.zip" \
+            "dist/GTAL-$version.zip"

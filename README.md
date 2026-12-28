@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/GTAndroidLink-neon-city.png" width="640" alt="GTAndroid Link: a phone with the Android robot and a link icon against a neon city sunset" />
+  <img src="assets/GTAndroidLink-banner.svg" width="100%" alt="GTAndroid Link: circular Neon City artwork with an Android phone and link symbol against a neon sunset" />
 </p>
 <p align="center">
  <sub><b>Work in progress:</b> the 1.2.x line is still being tested. If the game
@@ -62,9 +62,10 @@ describes how the current version works.
 
 The [latest release](https://github.com/ChrissNeo/GTAndroid-Link/releases/latest)
 carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi`, the
-tile picture `GTAndroidLink-tile.png` and `mod.json` at its root and nothing
-else. For this version:
-[GTAndroidLink-1.2.6.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.6/GTAndroidLink-1.2.6.zip).
+circular tile picture `GTAndroidLink-tile.png` and `mod.json` at its root and nothing
+else. The same archive is also attached as the byte-identical `GTAL-<version>.zip`
+for the PortWatch catalogue. For this version:
+[GTAndroidLink-1.2.8.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.8/GTAndroidLink-1.2.8.zip).
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
 `-vicehook.zip` (the plugin with `vicemod.json` and `asi/` for ViceHook's own
@@ -107,7 +108,7 @@ from source with `./tools/make-dist.sh` and install the `-vicehook.zip` it
 writes:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.2.6-vicehook.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.2.8-vicehook.zip
 ```
 
 ### With Palm or another mod manager
@@ -120,8 +121,8 @@ this one:
 - **Add the repository as a source**: in Palm, Settings > Mod sources, paste
   `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
   from this repository's releases, with Palm's checks first.
-- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.6.zip` anywhere
-  on Palm. The plugin's file states its version (`ProductVersion 1.2.6`), so the
+- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.8.zip` anywhere
+  on Palm. The plugin's file states its version (`ProductVersion 1.2.8`), so the
   tile shows it, and once its **Change source** points at this repository,
   updates are offered the same way.
 
@@ -292,13 +293,15 @@ in-game list because it leaves the database.
 
 ## The tile
 
+<p align="center"><img src="assets/GTAndroidLink-icon.svg" width="192" alt="GTAndroid Link circular phone app icon" /></p>
+
 The game has no picture of its own for a plugin's app and shows no name for it.
 By default the tile uses the game's grey placeholder, which every build has;
 `[general] icon=messages` or `camera` tries one of the game's own pictures, which
 can come out blank on some builds. The plugin draws the tile's name label itself,
 in the game's UI font and style, so it reads like the labels of the game's apps.
 
-To put the rounded Neon City picture on the tile, set `[general] icon=custom`.
+To put the circular Neon City picture on the tile, set `[general] icon=custom`.
 When the plugin starts, and when the setting changes, it asks ViceHook to copy
 `GTAndroidLink-tile.png` — the picture that sits beside the plugin, which the
 release zip and the manual package carry and a Palm install puts there — into
@@ -412,7 +415,7 @@ release when the version in `vicemod.json` is new.
 - **[ChrissNeo](https://github.com/ChrissNeo)** - project owner, testing,
   requirements and releases.
 - **Z.ai's GLM assistant** - the original plugin through v1.1.2, the 1.2.3
-  layout, filter, read-state and reply fixes, and the 1.2.4 and 1.2.6 crash
+  layout, filter, read-state and reply fixes, and the 1.2.4 and 1.2.8 crash
   note, version resource and Palm packaging.
 - **OpenAI ChatGPT** - the v1.1.3 and v1.1.4 maintenance patches.
 - **Perplexity** - the v1.1.6 to v1.2.2 phone redraw, packaging and
