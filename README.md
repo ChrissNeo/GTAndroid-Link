@@ -1,7 +1,9 @@
 <p align="center">
   <img src="assets/GTAndroidLink-neon-city.png" width="640" alt="GTAndroid Link: a phone with the Android robot and a link icon against a neon city sunset" />
 </p>
-
+<p align="center">
+ Work In Progress
+</p>
 # GTAndroid Link
 
 Your Android phone's notifications on the in-game phone in GTA 6 (GTA VI), shown
