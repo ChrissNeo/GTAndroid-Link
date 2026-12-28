@@ -6,6 +6,9 @@
 #   4. when the version in vicemod.json has no release yet, publishes the one
 #      release file to a GitHub release cut at exactly the commit that was built.
 # Bump the version in vicemod.json (and add a CHANGELOG section) to ship.
+name: Make the scripts executable
+run: chmod +x build.sh tools/*.sh
+
 name: Build
 
 on:
