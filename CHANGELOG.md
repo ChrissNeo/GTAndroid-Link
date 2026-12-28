@@ -1,5 +1,53 @@
 # Changelog
 
+## 1.2.3 - a screen where nothing overlaps, the social apps only, and a reply after the toast is gone
+
+- **Nothing is drawn on top of anything else.** The 1.2.x screen put the sender
+  line and the first line of the message on the same pixels, drew the status
+  message over the bottom edge of the last card, cut the status line with the
+  header's hairline, and let the title's descenders touch the line under it. In
+  the thread view the name and the "app, time" line overlapped the same way.
+  Every row now has its own band: app and time, then the sender, then two lines
+  of the message that end inside the card; the status message sits below the
+  list; the hairline sits below the status text. The mouse hit-test uses the
+  row pitch the screen is drawn with, so a click lands on the row it is on.
+- **Mark as read shows.** A read card is visibly darker than an unread one, loses
+  its accent stripe and dot, and says *Read* beside the app name. Before, read
+  and unread differed by a shade of fill, which read as nothing happening.
+- **The social and messaging apps only, by default.** Phone Link mirrors every
+  app on the phone, and the 1.2.x reader let all of them through, so a system
+  update or a finished download came up as a card in the middle of a game. The
+  app's name is now taken from the toast's first line, where the phone puts it,
+  instead of "Phone Link" for all of them; and `[filter] source=0` keeps to
+  WhatsApp, Instagram, Telegram, Messages, Messenger, Snapchat, TikTok, Discord,
+  Signal and the like. `source=1` shows every app Phone Link mirrors and
+  `source=2` every Windows toast. **`source` has changed meaning:** an INI from
+  an older version that says `source=1` now shows every phone app; set it to 0
+  for the social apps only.
+- **A reply after the toast is gone.** A toast is on screen for a few seconds,
+  and by the time the player has read it on the phone and typed an answer it is
+  gone, so the reply ended on the clipboard. In Auto mode the mod now opens the
+  notification centre through the taskbar's own Notification center button with
+  UI Automation, which needs no keystroke, looks for the notification there, and
+  closes the centre again. The log says whether the centre could be opened.
+  Reply stays a best effort: whether it sends depends on what the Windows and
+  Phone Link versions call the notification's controls.
+- **The tile's name reads like the game's own labels.** The game shows no name
+  for a plugin's tile, so the plugin draws it; it was a pill with an outline,
+  which looked unlike the plain labels under the game's apps. It is plain white
+  text in the game's UI font now.
+- **The tile icon comes from the Neon City artwork.** `tools/render-icons.sh`
+  cuts the phone tile, the repository icon and the banner from
+  `assets/GTAndroidLink-neon-city.png` when it is in the tree, cropping a wide
+  picture to a square around its centre so nothing is squashed, and falls back
+  to the older artwork otherwise.
+- **The README says what is true.** It no longer carries release notes for five
+  versions, says replies always send or that Palm always installs, or links to a
+  1.1.6 download. It describes the current version, links to the latest release,
+  and points here for every version's notes. The artwork Palm reads from the
+  README is a PNG now; Palm does not take the SVG that was there, which is why it
+  showed another picture.
+
 ## 1.2.2 - old notifications stay gone, and each one appears once
 
 This version is about where notifications come from, not about how they look.
@@ -138,9 +186,9 @@ and the fact that a dismissed notification is deleted from it.
   no longer in it is now dropped from the list, from the popups and from the
   remembered set.
 - **A click acts on the row under it.** Clicking the list confirmed whatever row
-  was selected, which looked like nothing happening when the pointer was on a
-  different one. A click now selects the tab or the row under the pointer first,
-  and clicks that land between rows do nothing.
+  was selected, which looked like nothing happening when that was a different
+  row. A click now selects the tab or the row under the pointer first, and
+  clicks that land between rows do nothing.
 - **Reply matches more loosely and says what it found.** Text matching folds
   whitespace, so a body the toast wrapped differently still matches; when no
   text matches but the screen holds exactly one reply box, that box is answered
