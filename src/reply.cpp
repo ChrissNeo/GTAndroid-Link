@@ -7,9 +7,10 @@
 // other control of the toast or the notification centre (the Do-not-disturb
 // button among them) is ever touched. In the notification centre the box is
 // hidden until the notification's Reply button is clicked; that is tried first.
-// When no toast is on screen the text goes on the clipboard instead. The
-// notification centre is only read when the player has it open already: this
-// never presses Win+N, Enter or Esc, because those keys go to the game.
+// When no toast is on screen, the notification centre is opened through the
+// taskbar's own button with UI Automation, read, and closed again; the text goes
+// on the clipboard only when that finds nothing too. This never presses Win+N,
+// Enter or Esc, because those keys go to the game.
 #include "reply.hpp"
 
 #include <algorithm>
@@ -25,6 +26,7 @@ struct Ctx {
     Replier* self = nullptr;
     std::string app, title, body;
     std::wstring text;
+    bool allowCenter = true;  // reply mode 1 (toast only) leaves the centre alone
 };
 
 struct Ua {
@@ -408,6 +410,48 @@ bool replyInWindow(Ua& ua, IUIAutomationElement* w, const Ctx& ctx) {
     return false;
 }
 
+// The taskbar's own Notification center button, at the clock end of it.
+// Invoking it through UI Automation opens the centre the way Win+N does, but
+// without a keystroke, which would go to the game in front. Invoking it again
+// closes the centre. Windows 11 calls it "Notification center" and Windows 10
+// called the pane "Action center"; the AutomationId names it on both.
+IUIAutomationElement* notificationCenterButton(Ua& ua) {
+    IUIAutomationElementArray* windows = nullptr;
+    if (FAILED(ua.root->FindAll(TreeScope_Children, ua.all, &windows)) || !windows) return nullptr;
+    int n = 0;
+    windows->get_Length(&n);
+    IUIAutomationElement* found = nullptr;
+    for (int i = 0; i < n && !found; ++i) {
+        IUIAutomationElement* w = nullptr;
+        if (FAILED(windows->GetElement(i, &w)) || !w) continue;
+        // The taskbar is Shell_TrayWnd on both Windows 10 and 11.
+        if (_wcsicmp(elemClass(w).c_str(), L"Shell_TrayWnd") == 0) {
+            IUIAutomationElementArray* buttons = nullptr;
+            if (SUCCEEDED(w->FindAll(TreeScope_Descendants, ua.buttonCond, &buttons)) && buttons) {
+                int m = 0;
+                buttons->get_Length(&m);
+                for (int j = 0; j < m && !found; ++j) {
+                    IUIAutomationElement* b = nullptr;
+                    if (FAILED(buttons->GetElement(j, &b)) || !b) continue;
+                    BSTR id = nullptr;
+                    bool hit = false;
+                    if (SUCCEEDED(b->get_CurrentAutomationId(&id)) && id) {
+                        hit = _wcsicmp(id, L"NotificationCenterButton") == 0 ||
+                              _wcsicmp(id, L"ActionCenterButton") == 0;
+                        SysFreeString(id);
+                    }
+                    if (hit) found = b;  // kept for the caller, who releases it
+                    else b->Release();
+                }
+                buttons->Release();
+            }
+        }
+        w->Release();
+    }
+    windows->Release();
+    return found;
+}
+
 bool replyOnce(Ua& ua, const Ctx& ctx) {
     IUIAutomationElementArray* windows = nullptr;
     if (FAILED(ua.root->FindAll(TreeScope_Children, ua.all, &windows)) || !windows) return false;
@@ -450,9 +494,35 @@ DWORD WINAPI replyThread(void* p) {
                 r.detail = "Sent";
             }
         }
+
+        // A toast is on screen for a few seconds. By the time the player has
+        // read it on the phone and typed an answer it is usually gone, which is
+        // why a reply so often ended on the clipboard. The notification centre
+        // still holds it: open it through the taskbar's own button, which needs
+        // no keystroke (Win+N would go to the game in front), and look there.
+        // The button toggles, so the centre is closed again afterwards.
+        if (r.kind != ReplyResult::Sent && ctx->allowCenter) {
+            IUIAutomationElement* centre = notificationCenterButton(ua);
+            const bool opened = centre && invokeButton(centre);
+            vlog(opened ? "reply: opened the notification centre"
+                        : "reply: the taskbar's notification centre button was not found");
+            if (opened) Sleep(700);
+            for (int attempt = 0; attempt < 3 && r.kind != ReplyResult::Sent; ++attempt) {
+                if (attempt > 0) Sleep(300);
+                if (replyOnce(ua, *ctx)) {
+                    r.kind = ReplyResult::Sent;
+                    r.detail = "Sent";
+                }
+            }
+            if (opened) {
+                Sleep(400);
+                invokeButton(centre);  // the same button closes the centre
+            }
+            if (centre) centre->Release();
+        }
         ua.release();
         if (r.kind != ReplyResult::Sent)
-            vlog("reply: no reply was sent to " + ctx->app + " after 4 tries");
+            vlog("reply: no reply was sent to " + ctx->app);
     }
 
     if (r.kind != ReplyResult::Sent) {
@@ -487,8 +557,10 @@ void Replier::push(const ReplyResult& r) {
 void Replier::send(const std::string& app, const std::string& title, const std::string& body,
                    const std::wstring& text) {
     if (text.empty()) return;
+    bool allowCenter = true;
     {
         std::lock_guard<std::mutex> lock(m_);
+        allowCenter = mode_ == 0;  // Auto looks in the centre; toast-only does not
         if (mode_ == 3) {
             results_.push_back({ReplyResult::Off, "Reply is off"});
             return;
@@ -513,6 +585,7 @@ void Replier::send(const std::string& app, const std::string& title, const std::
     ctx->title = title;
     ctx->body = body;
     ctx->text = text;
+    ctx->allowCenter = allowCenter;
 
     HANDLE h = CreateThread(nullptr, 0, replyThread, ctx, 0, nullptr);
     if (!h) {
