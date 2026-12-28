@@ -77,10 +77,11 @@ void text(const std::string& s, float x, float y, float size, uint32_t color, in
     drawTextFont(s.c_str(), x, y, size, color, align, font);
 }
 
-// Measured widths come back a little short of what the game actually draws, so
-// text laid out by them ran off the right edge. Everything measured for layout
-// carries a margin: text that only just fits is treated as not fitting.
-constexpr float kWidthSafety = 1.08f;
+// Measured widths come back short of what the game actually draws (worse for
+// letters with diacritics), so text laid out by them ran off the right edge of
+// its card and of the screen. Everything measured for layout carries a wide
+// margin: text that only just fits is treated as not fitting.
+constexpr float kWidthSafety = 1.15f;
 
 float widthOf(const std::string& s, float size, int font) {
     if (s.empty()) return 0.0f;
@@ -368,8 +369,10 @@ void drawRow(const Notif& n, float y, bool selected) {
 
     // The message over two lines below the sender, broken at its spaces. The
     // lines are sized so the second one ends inside the card, not under the
-    // next one.
-    const std::vector<std::string> lines = wrapToWidth(n.body, right - left, 0.026f, 0, 2);
+    // next one, and are wrapped a little narrower than the card so a line
+    // the measure under-reads still ends inside it rather than past its edge.
+    const std::vector<std::string> lines =
+        wrapToWidth(n.body, right - left - 0.014f, 0.026f, 0, 2);
     float lineY = y + 0.076f;
     for (const auto& line : lines) {
         text(line, left, lineY, 0.026f, n.unread ? 0xEFEAF6FF : 0x9C92A8FF);
@@ -602,7 +605,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     if (ui.detail) {
         drawDetail(store, ui);
     } else {
-    clipBegin(0.0f, kListTop, 1.0f, kListBottom - kListTop);
+    clip_begin(0.0f, kListTop, 1.0f, kListBottom - kListTop);
     if (items.empty()) {
         drawEmpty(store);
     } else {
@@ -729,11 +732,11 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
 
     // One line of hints: what the buttons do here.
     const float hintY = 0.958f;
-    const char* hintText = "Up/Down select   Enter reply   M read   S settings   Esc back";
-    if (ui.settings) hintText = "Enter change   Esc close";
-    else if (ui.detail) hintText = "Up/Down scroll   Enter reply   Esc back";
+    const char* hintText = "Up/Down select   Enter reply   M read   S settings   Backspace back";
+    if (ui.settings) hintText = "Enter change   Backspace close";
+    else if (ui.detail) hintText = "Up/Down scroll   Enter reply   Backspace back";
     else if (ui.composer && ui.padKb) hintText = "D-pad move   A type   B back   Y space   X send";
-    else if (ui.composer) hintText = "Enter send   Esc cancel   Ctrl+V paste";
+    else if (ui.composer) hintText = "Enter send   Ctrl+V paste   Backspace back when empty";
     else if (ui.padKind != 0)
         hintText = ui.padKind == VH_PAD_PLAYSTATION
                        ? "Cross reply   Circle back   Square read   Triangle settings"
