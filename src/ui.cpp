@@ -39,6 +39,8 @@ constexpr uint32_t kTabOn = 0xFF2E88FF;
 constexpr uint32_t kCard = kGlass;
 constexpr uint32_t kCardUnread = kGlassUnread;
 constexpr uint32_t kCardSelected = kGlassSelected;
+// A read card is visibly darker than an unread one, not a shade apart.
+constexpr uint32_t kCardRead = 0x21132FFF;
 
 // The phone screen is 512 x 1024, and a text size of 0.03 is 30 pixels. Every
 // number below is a fraction of that screen, so the layout is the same at any
@@ -185,9 +187,9 @@ uint32_t stateColor(LinkState state) {
 
 const char* sourceName(int source) {
     switch (source) {
-        case 0: return "Phone Link only";
+        case 1: return "All phone apps";
         case 2: return "All Windows toasts";
-        default: return "Phone Link + apps";
+        default: return "Social apps only";
     }
 }
 
@@ -252,7 +254,7 @@ void drawKeyboard(const UiState& ui) {
 // measured, so a label can never land on another. There are no signal bars:
 // at the size the phone is drawn on screen they were a smudge over the text.
 void drawHeader(const Store& store) {
-    text("GTAndroid Link", kMargin, 0.026f, 0.048f, kText, 0, 2);
+    text("GTAndroid Link", kMargin, 0.022f, 0.044f, kText, 0, 2);
 
     const LinkStatus link = store.status();
     const std::string label = stateLabel(link.state);
@@ -260,12 +262,13 @@ void drawHeader(const Store& store) {
 
     // Two fixed columns: the state, then what it means beside it. The second
     // used to start wherever the first was measured to end, so a measurement
-    // that came back short put the two on top of each other.
+    // that came back short put the two on top of each other. The line sits
+    // below the title with room for the title's descenders.
     constexpr float dot = 0.013f;
     constexpr float restX = kMargin + 0.250f;
     const float stateX = kMargin + dot + 0.010f;
-    drawRect(kMargin, 0.086f, dot, dot, stateCol);
-    text(truncateToWidth(label, restX - stateX - 0.010f, 0.025f, 0), stateX, 0.080f, 0.025f,
+    drawRect(kMargin, 0.090f, dot, dot, stateCol);
+    text(truncateToWidth(label, restX - stateX - 0.010f, 0.024f, 0), stateX, 0.084f, 0.024f,
          stateCol);
 
     std::string rest;
@@ -278,7 +281,7 @@ void drawHeader(const Store& store) {
     } else {
         rest = link.detail.empty() ? std::string("Phone Link is not running") : link.detail;
     }
-    text(truncateToWidth(rest, kRight - restX, 0.025f, 0), restX, 0.080f, 0.025f, restCol);
+    text(truncateToWidth(rest, kRight - restX, 0.024f, 0), restX, 0.084f, 0.024f, restCol);
 }
 
 void drawTabs(int active) {
@@ -301,8 +304,10 @@ void drawTabs(int active) {
 // below its own 512 x 1024 size, so small text there is not text any more.
 void drawRow(const Notif& n, float y, bool selected) {
     const uint32_t accent = appColor(n.app);
+    // Read and unread are further apart than a shade of fill: a read card is
+    // visibly darker and its text dimmer, so marking one read shows at once.
     box(kMargin, y, kRight - kMargin, kRowH,
-        selected ? kCardSelected : (n.unread ? kCardUnread : kCard), 0.024f);
+        selected ? kCardSelected : (n.unread ? kCardUnread : kCardRead), 0.024f);
     outline(kMargin, y, kRight - kMargin, kRowH, selected ? 0xFF2E8888 : kHairline, 0.024f,
             0.002f);
 
@@ -312,42 +317,48 @@ void drawRow(const Notif& n, float y, bool selected) {
     // A round badge with the app's first letter, the way a phone app shows who
     // a message is from. The game has no picture of these apps, and the release
     // file carries no textures, so it is drawn here.
-    constexpr float avatar = 0.050f;
+    constexpr float avatar = 0.046f;
     const float avatarX = kMargin + 0.022f;
-    box(avatarX, y + 0.014f, avatar, avatar, accent, avatar / 2.0f);
+    const float avatarY = y + 0.014f;
+    box(avatarX, avatarY, avatar, avatar, n.unread ? accent : kGrey, avatar / 2.0f);
     const std::string initial = n.app.empty() ? "?" : n.app.substr(0, 1);
-    textIn(initial, avatarX + avatar / 2.0f, y + 0.014f, avatar, 0.030f, 0x12081AFF, 1, 2);
+    textIn(initial, avatarX + avatar / 2.0f, avatarY, avatar, 0.028f, 0x12081AFF, 1, 2);
 
     constexpr float left = 0.146f;
     constexpr float right = 0.930f;
 
-    // Top line: the app on the left and the time on the right, each in a room
-    // of its own so neither can be pushed into the other.
+    // Top line: the app on the left, the time on the right, and for a read
+    // notification a small green "Read" between them. Each has a room of its
+    // own, so none of them can be pushed into another.
     constexpr float timeRoom = 0.100f;
     const std::string when = n.created > 0 ? relativeText(n.created) : std::string();
-    if (!when.empty()) {
-        textRight(truncateToWidth(when, timeRoom, 0.024f, 0), right, y + 0.010f, 0.030f, 0.024f,
+    float catRight = right - timeRoom;
+    if (!when.empty())
+        textRight(truncateToWidth(when, timeRoom, 0.022f, 0), right, y + 0.008f, 0.028f, 0.022f,
                   0xD8D2E4FF);
-    }
-    const std::string cat = truncateToWidth(n.app, right - left - timeRoom - 0.012f, 0.022f, 2);
-    text(cat, left, y + 0.010f, 0.022f, accent, 0, 2);
+    if (!n.unread)
+        catRight = textRight("Read", catRight - 0.010f, y + 0.008f, 0.028f, 0.020f, kGreen) -
+                   0.010f;
+    const std::string cat = truncateToWidth(n.app, catRight - left, 0.022f, 2);
+    text(cat, left, y + 0.008f, 0.022f, n.unread ? accent : kFaint, 0, 2);
 
     // The sender, one line, with room for the replied mark when there is one.
     float senderRight = right;
     if (n.replied) {
-        senderRight = textRight("replied", right, y + 0.042f, 0.030f, 0.020f, kGreen) - 0.012f;
+        senderRight = textRight("replied", right, y + 0.034f, 0.030f, 0.020f, kGreen) - 0.012f;
     }
     const std::string sender =
-        truncateToWidth(n.title.empty() ? n.app : n.title, senderRight - left, 0.038f, 2);
-    text(sender, left, y + 0.040f, 0.038f, n.unread ? kText : 0xD2CBDEFF, 0, 2);
+        truncateToWidth(n.title.empty() ? n.app : n.title, senderRight - left, 0.034f, 2);
+    text(sender, left, y + 0.034f, 0.034f, n.unread ? kText : 0xB6ACC4FF, 0, 2);
 
-    // The message over two lines, broken at its spaces: one cut line of a long
-    // message told the player nothing they could act on.
-    const std::vector<std::string> lines = wrapToWidth(n.body, right - left, 0.030f, 0, 2);
-    float lineY = y + 0.080f;
+    // The message over two lines below the sender, broken at its spaces. The
+    // lines are sized so the second one ends inside the card, not under the
+    // next one.
+    const std::vector<std::string> lines = wrapToWidth(n.body, right - left, 0.026f, 0, 2);
+    float lineY = y + 0.076f;
     for (const auto& line : lines) {
-        text(line, left, lineY, 0.030f, n.unread ? 0xEFEAF6FF : 0xB6ACC4FF);
-        lineY += 0.032f;
+        text(line, left, lineY, 0.026f, n.unread ? 0xEFEAF6FF : 0x9C92A8FF);
+        lineY += 0.029f;
     }
 }
 
@@ -374,7 +385,7 @@ void drawDetail(const Store& store, const UiState& ui) {
     text(truncateToWidth(name, kRight - nameX, 0.036f, 2), nameX, 0.130f, 0.036f, kText, 0, 2);
     std::string under = n.app;
     if (n.created > 0) under += "  " + relativeText(n.created);
-    text(truncateToWidth(under, kRight - nameX, 0.024f, 0), nameX, 0.170f, 0.024f, kDim, 0, 2);
+    text(truncateToWidth(under, kRight - nameX, 0.022f, 0), nameX, 0.174f, 0.022f, kDim, 0, 2);
     drawRect(kMargin, 0.208f, kRight - kMargin, 0.002f, kHairline);
 
     // The message: light bubble, dark text, wrapped to the bubble's width.
@@ -480,12 +491,10 @@ void ensureVisible(UiState& ui, int count) {
 int buildNameLayer() {
     const int layer = layerBegin(0);
     if (layer < 0) return -1;
-    const std::string name = "GTAndroid Link";
-    const float w = (std::max)(0.46f, widthOf(name, 0.038f, 2) + 0.12f);
-    const float x = 0.5f - w / 2.0f;
-    box(x, 0.846f, w, 0.062f, 0x140A1AE6, 0.020f);
-    outline(x, 0.846f, w, 0.062f, 0xFF2E8888, 0.020f, 0.0015f);
-    textIn(name, 0.5f, 0.846f, 0.062f, 0.038f, 0xFFFFFFFF, 1, 2);
+    // The game draws a plain label under each of its own tiles and nothing at
+    // all under a plugin's. Ours is drawn the way theirs are: white text in the
+    // game's UI font, no box, so the tile reads as one of the phone's apps.
+    textIn("GTAndroid Link", 0.5f, 0.846f, 0.040f, 0.030f, 0xFFFFFFFF, 1, 0);
     layerEnd();
     return layer;
 }
@@ -565,7 +574,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     drawGradient(0.0f, 0.0f, 1.0f, 1.0f, kBgTop, kBg, 0, 0.0f, 0.0f);
     drawGradient(0.0f, 0.0f, 1.0f, 0.300f, 0xFF2E8844, 0xFF2E8800, 0, 0.0f, 0.0f);
     drawGradient(0.0f, 0.0f, 1.0f, 0.070f, 0xFF4FA82E, 0xFF2E8800, 0, 0.0f, 0.0f);
-    drawRect(0.0f, 0.104f, 1.0f, 0.0015f, kHairline);
+    drawRect(0.0f, 0.118f, 1.0f, 0.0015f, kHairline);
 
     if (!ui.settings && !ui.detail) {
         drawHeader(store);
@@ -626,14 +635,14 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
             }
             drawKeyboard(ui);
         } else {
-            box(kMargin, 0.845f, kRight - kMargin, 0.100f, 0x101826F2, 0.016f);
-            textIn(who, kMargin + 0.018f, 0.845f, 0.034f, 0.024f, kDim, 0, 2);
+            box(kMargin, 0.858f, kRight - kMargin, 0.094f, 0x101826F2, 0.016f);
+            textIn(who, kMargin + 0.018f, 0.858f, 0.030f, 0.024f, kDim, 0, 2);
             const std::string shown =
                 truncateToWidth(ui.draft, kRight - kMargin - 0.036f, 0.032f, 0);
-            text(shown, kMargin + 0.018f, 0.888f, 0.032f, kText, 0, 2);
+            text(shown, kMargin + 0.018f, 0.896f, 0.032f, kText, 0, 2);
             if (caretPhase == 0) {
                 const float tw = widthOf(shown, 0.032f, 0);
-                drawRect(kMargin + 0.018f + tw + 0.004f, 0.892f, 0.003f, 0.028f, 0xFFFFFFFF);
+                drawRect(kMargin + 0.018f + tw + 0.004f, 0.900f, 0.003f, 0.028f, 0xFFFFFFFF);
             }
         }
     }
@@ -688,7 +697,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
 
     // A status line of its own, below the list and above the composer, so it
     // is never drawn over either.
-    float statusY = 0.818f;
+    float statusY = 0.824f;
     if (ui.composer && ui.padKb) statusY = 0.430f;
     if (!ui.status.empty()) {
         uint32_t color = kDim;
