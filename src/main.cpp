@@ -49,6 +49,18 @@ constexpr uint32_t kPadHoldMask = kPadDpadUp | kPadDpadDown | kPadDpadLeft | kPa
 
 constexpr int kSettingRows = 7;  // keep in step with ui.cpp's settings sheet
 
+// The phone's own event channel, watched directly (ViceHook's phone-app
+// example does the same): every move of the home screen's highlight arrives
+// as an ITEM_FOCUSED message on the CELLPHONE channel. The name label under
+// our tile follows it, so it is up only while our tile is the one the phone
+// itself highlights - over another app's tile, the game draws that app's own
+// name in the same spot, and both showed at once.
+constexpr uint64_t kUiPeek = 0x0D8086C86FDC8EFCull;  // EVENTS_UI_PEEK_MESSAGE
+const uint32_t kEvtCellphone = vs::joaat("cellphone");
+const uint32_t kEvtItemFocused = vs::joaat("item_focused");
+const uint32_t kEvtItemSelected = vs::joaat("item_selected");
+const uint32_t kEvtTempExitScreen = vs::joaat("temp_exit_screen");
+
 HMODULE g_module = nullptr;
 vs::Store g_store;
 vs::Replier g_reply;
@@ -74,6 +86,11 @@ uint32_t g_mousePrev = 0;
 int32_t g_mouseWheelPrev = 0;
 int g_padKind = 0;
 bool g_lastInputPad = false;
+
+// The phone item the game's own focus is on (0: none seen), from the watcher
+// above. Only read while the watcher is in place.
+std::atomic<uint32_t> g_watchFocus{0};
+bool g_watchOk = false;
 
 // A notification waiting to be placed as the game's own text-message card.
 struct Card {
@@ -122,7 +139,7 @@ LONG CALLBACK crashNote(EXCEPTION_POINTERS* ep) {
     file += L"GTAndroidLink-crash.txt";
     char buf[640];
     const int n = snprintf(buf, sizeof(buf),
-        "GTAndroid Link 1.2.5 - the game crashed while it was running.\r\n"
+        "GTAndroid Link 1.2.7 - the game crashed while it was running.\r\n"
         "Exception 0x%08lX at address %p.\r\n"
         "It happened %s GTAndroidLink.asi at offset 0x%llX.\r\n"
         "Thread %lu was: %s.\r\n"
@@ -200,6 +217,45 @@ void requestPoll() {
     if (g_pollWake) SetEvent(g_pollWake);
 }
 
+// Game thread, deep inside the phone script's own event peek: a message is
+// cells, the event first, its parameter next. Copy ours out; never peek or
+// pop the channel itself, that would take the game's events. The pointer is
+// asked of the OS rather than trusted - a bad one would take the game down
+// with us, and SEH, which would guard the copy itself, is not something this
+// build's compiler takes.
+bool pointerReadable(const void* p, size_t n) {
+    uintptr_t at = (uintptr_t)p;
+    const uintptr_t end = at + n;
+    while (at < end) {
+        MEMORY_BASIC_INFORMATION mbi;
+        if (!VirtualQuery((LPCVOID)at, &mbi, sizeof(mbi))) return false;
+        if (mbi.State != MEM_COMMIT) return false;
+        if (mbi.Protect & (PAGE_NOACCESS | PAGE_GUARD)) return false;
+        at = (uintptr_t)mbi.BaseAddress + mbi.RegionSize;
+    }
+    return true;
+}
+
+bool copyPhoneCell(const uint64_t* args, uint64_t cell[2]) {
+    if (!pointerReadable(reinterpret_cast<const void*>(args[1]), sizeof(cell[0]) * 2)) return false;
+    memcpy(cell, reinterpret_cast<const void*>(args[1]), sizeof(cell[0]) * 2);
+    return true;
+}
+
+void onPhonePeek(uint64_t, const uint64_t* args, int argc, const uint64_t* ret) {
+    if (argc < 2 || !ret || !(ret[0] & 0xFF)) return;
+    if ((uint32_t)args[0] != kEvtCellphone) return;
+    uint64_t cell[2];
+    if (!copyPhoneCell(args, cell)) return;
+    const uint32_t event = (uint32_t)cell[0], param = (uint32_t)cell[1];
+    if (event == kEvtItemFocused) {
+        g_watchFocus.store(param, std::memory_order_relaxed);
+    } else if (event == kEvtItemSelected && param == kEvtTempExitScreen) {
+        // The phone closed, or the player went back out of an app.
+        g_watchFocus.store(0, std::memory_order_relaxed);
+    }
+}
+
 void closeComposer() {
     if (!g_ui.composer) return;
     g_ui.composer = false;
@@ -265,8 +321,14 @@ void markSelectedRead() {
     if (items.empty()) return;
     if (g_ui.selected >= (int)items.size()) g_ui.selected = (int)items.size() - 1;
     if (g_ui.selected < 0) g_ui.selected = 0;
+    // Marking read takes the notification off the list, the way a phone's
+    // shade does: what is read is gone, not kept in a dimmer card.
     const bool changed = g_store.markRead(items[(size_t)g_ui.selected].id);
-    if (changed) refreshBadge();
+    if (changed) {
+        refreshBadge();
+        const int count = (int)vs::visibleItems(g_store, g_ui.tab).size();
+        vs::ensureVisible(g_ui, count);
+    }
     g_ui.status = changed ? "Marked as read" : "Already read";
     g_ui.statusUntil = vs::nowSec() + 3;
     g_ui.touch();
@@ -367,7 +429,7 @@ void activateSetting(int row) {
         case 5: {
             const bool changed = g_store.markAllRead();
             if (changed) refreshBadge();
-            g_ui.status = changed ? "All read" : "No unread notifications";
+            g_ui.status = changed ? "All read" : "Nothing to clear";
             g_ui.statusUntil = vs::nowSec() + 3;
             break;
         }
@@ -383,7 +445,7 @@ void activateSetting(int row) {
 // ---- input ----------------------------------------------------------------
 
 void handleSettingsKey(int key) {
-    if (key == VK_ESCAPE || key == 'S' || key == 's') {
+    if (key == VK_ESCAPE || key == VK_BACK || key == 'S' || key == 's') {
         closeSettings();
         return;
     }
@@ -513,8 +575,13 @@ void handleKey(int key) {
             return;
         }
         if (key == VK_BACK) {
-            vs::utf8PopBack(g_ui.draft);
-            g_ui.touch();
+            // Backspace on an empty draft goes back, the way the phone's own
+            // editors take it; with text in the box it deletes, as a keyboard does.
+            if (g_ui.draft.empty()) closeComposer();
+            else {
+                vs::utf8PopBack(g_ui.draft);
+                g_ui.touch();
+            }
             return;
         }
         if ((key == 'V' || key == 'v') && keyIsDown(VK_CONTROL)) {
@@ -539,7 +606,8 @@ void handleKey(int key) {
         return;
     }
 
-    if (key == VK_ESCAPE) {
+    // Backspace goes back, the phone's own back key; Esc still works too.
+    if (key == VK_ESCAPE || key == VK_BACK) {
         if (g_ui.detail) {
             g_ui.detail = false;  // back to the list
             g_ui.touch();
@@ -734,7 +802,7 @@ void loadConfig() {
 void cbMarkRead(int, int, int, void*) {
     const bool changed = g_store.markAllRead();
     if (changed) refreshBadge();
-    g_ui.status = changed ? "All read" : "No unread notifications";
+    g_ui.status = changed ? "All read" : "Nothing to clear";
     g_ui.statusUntil = vs::nowSec() + 3;
     g_ui.touch();
 }
@@ -863,7 +931,7 @@ void placeCards() {
 void scriptMain() {
     vs::nameThisThread("the phone app");
     vs::setStage("starting: reading the settings and adding the tile");
-    vlog("GTAndroid Link 1.2.5 starting");
+    vlog("GTAndroid Link 1.2.7 starting");
     loadConfig();  // adds the tile with the configured icon
 
     vs::setStage("starting: the phone events and the ViceMenu page");
@@ -871,6 +939,9 @@ void scriptMain() {
     eventSubscribe(g_module, "phone_card", onPhoneCard, nullptr);
     phoneFocusedApp();  // starts looking at the phone
     phoneScreenOpen();
+    g_watchOk = nativeWatch(kUiPeek, &onPhonePeek) != FALSE;
+    if (!g_watchOk)
+        vlog("the phone's own focus events cannot be watched on this ViceHook; the tile's label follows its slower word");
 
     g_page = menuPageAdd(g_module, "GTAndroid Link");
     if (g_page > 0) {
@@ -991,7 +1062,12 @@ void scriptMain() {
             vlog("status: " + st.detail);
         }
 
-        const bool focus = phoneFocusedApp() == appId() && phoneScreenOpen();
+        // The freshest word on whether our tile is the one the phone's own
+        // highlight is on: our watcher of the phone's focus events when it is
+        // in place, ViceHook's slower phoneFocusedApp() otherwise.
+        const uint32_t focused = g_watchOk ? g_watchFocus.load(std::memory_order_relaxed)
+                                           : phoneFocusedApp();
+        const bool focus = focused == appId() && phoneScreenOpen();
         vs::setStage("asking the phone what it is showing");
         if (!focus) {
             g_selected = false;
