@@ -57,6 +57,9 @@ public:
 
     std::vector<Notif> snapshot() const;
     size_t unread() const;
+    // Read means gone, the way a phone's shade takes what was read away with
+    // it: both take their notifications off the list, so nothing read stays on
+    // the phone as a permanent card. False when there was nothing to take.
     bool markAllRead();
     bool markRead(int64_t id);
     void markReplied(int64_t id);
