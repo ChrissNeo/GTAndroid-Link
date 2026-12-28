@@ -63,6 +63,15 @@ std::wstring getClipboardText();
 void vlog(const std::string& s);
 void vlogf(const char* fmt, ...);
 
+// Crash diagnostics: what a thread was last doing, so a crash note can name
+// the part that was running when the game died. Cheap enough to set freely.
+void setStage(const char* s);
+const char* stage();
+// Marks this thread as the plugin's, with the role it plays; only such
+// threads (and anything that faults inside GTAndroidLink.asi) get a note.
+void nameThisThread(const char* role);
+bool threadIsOurs();
+
 // Cuts a text to a width (0..1 of the window), at a whole character, with an ellipsis.
 std::string truncateToWidth(const std::string& s, float maxWidth, float size, int font);
 

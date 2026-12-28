@@ -31,6 +31,9 @@ struct FilterCfg {
     bool instagram = true;
     bool other = true;
     int maxItems = 60;
+    // [debug] dump, handed over with the rest so the worker never reads the
+    // plugin's INI itself.
+    bool dump = false;
 };
 
 // What the link to the phone looks like right now.
