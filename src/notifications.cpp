@@ -408,6 +408,7 @@ bool Store::poll() {
     // pointers and one-time logging flags. Serialize every refresh, even if a
     // future caller accidentally bypasses the poll worker.
     std::lock_guard<std::mutex> pollLock(pollMutex_);
+    nameThisThread("reading the notification database");
     if (!loadSqlite()) {
         setError("winsqlite3.dll was not found");
         return false;
@@ -533,7 +534,7 @@ bool Store::poll() {
         vlog("schema: " + cols);
     }
 
-    const bool dump = configGetInt("debug", "dump", 0) != 0 && !g_dumped;
+    const bool dump = cfg.dump && !g_dumped;
     int rawLogged = 0;
 
     std::vector<Notif> found;
@@ -673,6 +674,7 @@ bool Store::poll() {
     const bool phoneLinkProcess = phoneLinkRunning();
 
     // Merge into the store.
+    setStage("merging the database rows into the list");
     std::vector<Notif> added;
     {
         std::lock_guard<std::mutex> lock(m_);
