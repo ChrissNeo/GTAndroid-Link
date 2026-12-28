@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/GTAndroidLink-banner.svg" width="100%" alt="GTAndroid Link: circular Neon City artwork with an Android phone and link symbol against a neon sunset" />
+  <img src="assets/GTAndroidLink-art.png" width="640" alt="GTAndroid Link: Android phone and link symbol against a neon city sunset" />
 </p>
 <p align="center">
  <sub><b>Work in progress:</b> the 1.2.x line is still being tested. If the game

@@ -71,7 +71,7 @@ cp CMakeLists.txt build.bat build.sh README.md LICENSE THIRD_PARTY.md vicemod.js
 cp GTAndroidLink/GTAndroidLink.manifest.ini GTAndroidLink/GTAndroidLink.ini GTAndroidLink/install.bat "$stage/"
 cp -r src tools phone-icon "$stage/"
 mkdir -p "$stage/assets"
-cp assets/GTAndroidLink-art.png assets/GTAndroidLink-icon.svg assets/GTAndroidLink-banner.svg "$stage/assets/"
+cp assets/GTAndroidLink-art.png assets/GTAndroidLink-icon.svg "$stage/assets/"
 cp SDK/inc/main.h SDK/inc/types.h SDK/inc/nativecaller.h SDK/inc/natives.h "$stage/SDK/inc/"
 cp SDK/lib/ViceHook.lib "$stage/SDK/lib/"
 (cd "$stage" && zip -q -r "$OLDPWD/dist/$name-source.zip" .)

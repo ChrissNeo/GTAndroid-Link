@@ -1,7 +1,7 @@
 ## 1.2.8 - circular Neon City artwork and PortWatch asset consistency
 
 - Replaced the generic Android-and-bell SVG with the supplied Neon City artwork. The repository/manager SVG and the phone-app SVG now use a true circular crop, matching GTA VI's native phone app icons.
-- Re-rendered the in-game 128×128 tile with a transparent circular alpha mask. The README and Palm cover now use a high-resolution 16:9 SVG cover built from the same artwork.
+- Re-rendered the in-game 128×128 tile with a transparent circular alpha mask. The README and Palm now use the original high-resolution 1024px master artwork directly, rather than a small generated preview.
 - Corrected the PortWatch asset mismatch: the canonical `GTAndroidLink-1.2.8.zip` is also published as the byte-identical `GTAL-1.2.8.zip` named by `portwatch.json`. Packaging checks verify that both files match.
 - Updated the plugin's displayed/crash-note version, Windows `ProductVersion`, and current install manifests to 1.2.8. No notification or UI behaviour is changed in this release.
 

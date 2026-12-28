@@ -6,7 +6,7 @@ GTAndroidLink.asi
 main.lib
 *.log
 
-# Rendered from assets/GTAndroidLink-neon-city.png by tools/render-icons.sh
+# Rendered from assets/GTAndroidLink-art.png by tools/render-icons.sh
 assets/GTAndroidLink-icon.png
 phone-icon/data/
 
