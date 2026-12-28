@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Makes the release packages in dist/:
-#   GTAndroidLink-<version>.zip             the one release file: the plugin and its tile picture, for Palm
+#   GTAndroidLink-<version>.zip             the one release file: the plugin, its tile picture and mod.json, for Palm
 #   GTAndroidLink-<version>-vicehook.zip    the same plugin wrapped for ViceHook's installer
 #   GTAndroidLink-<version>-manual.zip      files to copy into a mods folder
 #   GTAndroidLink-<version>-phone-icon.zip  optional vicerpf phone-tile texture
@@ -19,20 +19,25 @@ stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
 
 # The release file, and the only one the release carries: the plugin with the
-# tile picture beside it. Palm reads a .asi that sits at the root of an archive
-# as a native mod and installs it as one, and puts the other root files beside
-# it in the mods folder, so the picture travels with the plugin. A .asi inside a
-# folder it does not know (asi/, here) is left where it lands and never loaded,
-# which is why an install from Palm did nothing before. Two assets in one file
-# also means Palm has nothing to choose between, so it cannot pick the wrong one.
+# tile picture beside it and mod.json. Palm reads a .asi that sits at the root
+# of an archive as a native mod and installs it as one, and puts the other
+# root files beside it in the mods folder, so the picture travels with the
+# plugin. mod.json is read by Palm and by Keystone before that: it names the
+# ViceHook dependency, the game build and the mod's id, which a bare .asi
+# cannot say. A .asi inside a folder it does not know (asi/, here) is left
+# where it lands and never loaded, which is why an install from Palm did
+# nothing before. One asset also means Palm has nothing to choose between, so
+# it cannot pick the wrong one.
 cp GTAndroidLink.asi "$stage/"
 cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/GTAndroidLink-tile.png"
-(cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" GTAndroidLink.asi GTAndroidLink-tile.png)
+cp mod.json "$stage/"
+(cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" GTAndroidLink.asi GTAndroidLink-tile.png mod.json)
 
 # The same plugin wrapped the way ViceHook's own installer wants it: vicemod.json
 # plus its asi/, scripts/<id>/ and data/ folders and nothing else. mod.json and
-# portwatch.json are for this repository and the PortWatch catalogue, not for a
-# package, so they stay out. Not a release asset - it is the mod-manager shape.
+# portwatch.json are for this repository (and the release zip Palm reads), not
+# for the ViceHook package shape, so they stay out. Not a release asset - it is
+# the mod-manager shape.
 rm -rf "$stage"
 mkdir -p "$stage/asi"
 cp vicemod.json "$stage/"
@@ -82,17 +87,33 @@ vicehook = dist / f"{name}-vicehook.zip"
 manual = dist / f"{name}-manual.zip"
 phone_icon = dist / f"{name}-phone-icon.zip"
 
-# The release file must hold the plugin and its tile picture at the root and
-# nothing else: that is the shape Palm installs as a native mod, with the
-# picture beside the plugin for [general] icon=custom.
+# The release file must hold the plugin, its tile picture and mod.json at the
+# root and nothing else: that is the shape Palm installs as a native mod, with
+# the picture beside the plugin for [general] icon=custom and mod.json naming
+# the loader and the game build.
 with zipfile.ZipFile(manager) as archive:
     entries = archive.namelist()
-    if entries != ["GTAndroidLink.asi", "GTAndroidLink-tile.png"]:
-        raise SystemExit(f"Release package is not the plugin with its tile picture: {entries}")
+    if entries != ["GTAndroidLink.asi", "GTAndroidLink-tile.png", "mod.json"]:
+        raise SystemExit(f"Release package is not the plugin with its tile picture and mod.json: {entries}")
     if archive.read("GTAndroidLink.asi") != Path("GTAndroidLink.asi").read_bytes():
         raise SystemExit("Release package does not hold the plugin that was just built")
     if archive.read("GTAndroidLink-tile.png") != Path("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png").read_bytes():
         raise SystemExit("Release package does not hold the tile picture that was just rendered")
+    # The manifest Palm reads must agree with the version being packaged.
+    zipmod = json.loads(archive.read("mod.json"))
+    if zipmod.get("version") != version or zipmod.get("spec") != 1:
+        raise SystemExit("mod.json inside the release package is not the version being packaged")
+    if zipmod.get("framework", {}).get("id") != "vicehook":
+        raise SystemExit("mod.json inside the release package does not declare ViceHook")
+
+# The plugin must state its own version: a file Palm did not install itself is
+# shown with the version it states, and without the resource Palm cannot tell
+# an installed copy from a release.
+import subprocess
+strings = subprocess.run([sys.executable, "tools/check-version.py", "GTAndroidLink.asi"],
+                        capture_output=True, text=True, check=True).stdout
+if f"ProductVersion: {version}" not in strings:
+    raise SystemExit(f"GTAndroidLink.asi does not state ProductVersion {version}:\n{strings}")
 
 with zipfile.ZipFile(vicehook) as archive:
     entries = archive.namelist()
