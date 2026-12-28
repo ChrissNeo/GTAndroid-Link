@@ -232,6 +232,41 @@ bool looksLikePhoneLink(const std::string& primary, const std::string& secondary
            hay.find("phonelink") != std::string::npos || hay.find("phonenumber") != std::string::npos;
 }
 
+// The apps a phone's notification shade is for. Phone Link mirrors every app
+// on the phone, and a system update or a finished download is noise in a
+// game, so [filter] source=0 keeps to these.
+bool isSocialApp(const std::string& app) {
+    static const char* const kSocial[] = {
+        "whatsapp", "instagram", "telegram", "messages", "sms", "mms", "messenger",
+        "facebook", "snapchat", "tiktok", "discord", "twitter", "signal", "line",
+        "viber", "wechat", "weixin", "threema", "slack", "gmail", "outlook", "mail",
+        "teams", "zoom", "meet", "duo", "rcs", "chat",
+    };
+    const std::string hay = toLower(app);
+    for (const char* s : kSocial)
+        if (hay.find(s) != std::string::npos) return true;
+    return false;
+}
+
+// The phone app's name from the first line of a Phone Link toast, which is
+// where the phone puts it ("WhatsApp", "Messages", ...). The handler's id is
+// Phone Link's for every app on the phone, so it cannot tell them apart.
+// Known names get their proper spelling; anything else is shown as the phone
+// spelled it, with its first letter capitalised.
+std::string appFromLine(const std::string& line) {
+    const std::string low = toLower(trim(line));
+    if (low.find("whatsapp") != std::string::npos) return "WhatsApp";
+    if (low.find("instagram") != std::string::npos) return "Instagram";
+    if (low.find("telegram") != std::string::npos) return "Telegram";
+    if (low.find("messages") != std::string::npos || low == "sms" || low == "mms" ||
+        low.find("rcs") != std::string::npos)
+        return "Messages";
+    std::string out = singleLine(trim(line));
+    if (out.size() > 24) out = utf8Prefix(out, 24);
+    if (!out.empty() && out[0] >= 'a' && out[0] <= 'z') out[0] = (char)(out[0] - 'a' + 'A');
+    return out.empty() ? std::string("Phone Link") : out;
+}
+
 void* prepareAny(void* db, const char* const* queries, int count, std::string& used) {
     for (int i = 0; i < count; ++i) {
         void* st = nullptr;
@@ -550,11 +585,20 @@ bool Store::poll() {
                                containsI(payload, "yourphone") || containsI(payload, "crossdevice");
         if (phoneLink) foundPhoneLink = true;
 
-        const bool namedApp = containsI(payload, "whatsapp") || containsI(payload, "instagram");
-        if (cfg.source == 0 && !phoneLink) continue;
-        if (cfg.source == 1 && !phoneLink && !namedApp) continue;
+        // Phone Link toasts carry the phone app's name as their first line
+        // ("WhatsApp", "Messages", ...). That line names the app; the handler
+        // only says "Phone Link" for all of them.
+        size_t firstLine = 0;
+        if (phoneLink && lines.size() >= 2) firstLine = 1;
+        std::string app = appName(primary, secondary, payload);
+        if (phoneLink && firstLine) app = appFromLine(lines[0]);
 
-        const std::string app = appName(primary, secondary, payload);
+        // What is shown. source 0: the social and messaging apps only, which is
+        // what a phone's shade is for. source 1: every app Phone Link mirrors.
+        // source 2: every Windows toast. The per-app switches still apply.
+        if (!phoneLink && cfg.source < 2) continue;
+        if (phoneLink && cfg.source == 0 && !isSocialApp(app)) continue;
+
         if (app == "WhatsApp" && !cfg.whatsapp) continue;
         if (app == "Instagram" && !cfg.instagram) continue;
         if (app != "WhatsApp" && app != "Instagram" && !cfg.other) continue;
@@ -568,9 +612,6 @@ bool Store::poll() {
         // Phone Link toasts carry the phone app's name as the first line
         // ("WhatsApp", "Messages", ...), then the sender, then the message.
         // Keep the phone app as the category and the next line as the sender.
-        size_t firstLine = 0;
-        if (phoneLink && lines.size() >= 2) firstLine = 1;
-
         std::string first = lines[firstLine];
         std::string rest;
         for (size_t i = firstLine + 1; i < lines.size(); ++i) {
@@ -723,5 +764,3 @@ bool Store::poll() {
     }
     return !added.empty();
 }
-
-}  // namespace vs
