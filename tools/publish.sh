@@ -1,4 +1,4 @@
-#!/usr/bin/sh
+#!/bin/sh
 # CI only: uploads the built files to GitLab's Generic Package Registry.
 # Runs in the publish job. A tag pipeline publishes automatically; on the
 # default branch the job is manual (press the play button in the pipeline).
