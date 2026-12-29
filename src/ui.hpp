@@ -51,8 +51,10 @@ int buildNameLayer();
 // could not be made.
 int buildScreenLayer(const Store& store, UiState& ui, int caretPhase);
 
-// The page the phone shows when it is opened on a notification card.
-int buildCardLayer(const Notif& n);
+// The page the phone shows when it is opened on a notification card: the whole
+// conversation the notification belongs to, newest at the bottom. LAYER 0 makes
+// a new layer; a layer's number records that one again.
+int buildCardLayer(const Store& store, const Notif& n, int layer);
 
 std::vector<Notif> visibleItems(const Store& store, int tab);
 std::vector<Notif> conversationItems(const Store& store, const Notif& selected);

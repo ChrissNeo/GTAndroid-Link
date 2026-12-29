@@ -11,7 +11,10 @@ cd "$(dirname "$0")/.."
 
 ./tools/render-icons.sh
 
-version=$(python3 -c 'import json; print(json.load(open("vicemod.json"))["version"])')
+# The version is the VERSION file; the manifests are stamped from it here, so a
+# bump is one edited line and nothing can ship with a stale version in it.
+version=$(python3 tools/version.py)
+python3 tools/version.py json mod.json vicemod.json portwatch.json phone-icon/vicerpf-mod.json GTAndroidLink/GTAndroidLink.manifest.ini
 name="GTAndroidLink-$version"
 mkdir -p dist
 rm -f "dist/$name.zip" "dist/GTAL-$version.zip" "dist/$name-vicehook.zip" "dist/$name-manual.zip" "dist/$name-phone-icon.zip" "dist/$name-source.zip"

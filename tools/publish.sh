@@ -5,8 +5,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 
-ver="$(sed -n 's/.*"version": *"\([^"]*\)".*/\1/p' vicemod.json | head -1)"
-[ -n "$ver" ] || { echo "Can't read the version from vicemod.json" >&2; exit 1; }
+ver="$(python3 tools/version.py)"
 
 base="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/gtandroidlink/${ver}"
 published=0

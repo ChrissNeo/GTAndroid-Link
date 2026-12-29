@@ -3,16 +3,17 @@
 // Windows Explorer reads it, and Palm reads it: a file Palm did not install
 // itself is shown with the version it states about itself, and a version in
 // the file is what tells Palm an installed copy is older than a release.
-// Keep the numbers in step with vicemod.json.
+// The numbers come from the VERSION file: build.sh and build.bat write this
+// file with them filled in. Do not type a version here.
 
 // The identifiers rc needs. zig rc, like rc.exe, does not read the SDK headers.
 #define VOS_NT_WINDOWS64 0x00040004L
 #define VFT_DLL 0x2L
 #define VFT2_UNKNOWN 0x0L
 
-#define VER_MAJOR 1
-#define VER_MINOR 2
-#define VER_PATCH 9
+#define VER_MAJOR @MAJOR@
+#define VER_MINOR @MINOR@
+#define VER_PATCH @PATCH@
 #define VER_BUILD 0
 
 #define VER_FILEVERSION_VERBATIM VER_MAJOR, VER_MINOR, VER_PATCH, VER_BUILD

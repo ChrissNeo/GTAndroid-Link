@@ -11,36 +11,32 @@ namespace vs {
 
 namespace {
 
-// The palette: a deep plum ground, glass panels and one hot accent, so the
-// app sits in the same world as the game's own phone rather than looking like
-// a desktop dialog. Surfaces are white at a low alpha over the gradient, which
-// is why they still read as one material from the top of the screen to the
-// bottom.
-constexpr uint32_t kBg = 0x0B0710FF;
-constexpr uint32_t kBgTop = 0x2A1236FF;
-constexpr uint32_t kGlass = 0x2C1C40FF;
-constexpr uint32_t kGlassUnread = 0x3B2557FF;
-constexpr uint32_t kGlassSelected = 0x4C2E70FF;
-constexpr uint32_t kHairline = 0x6A5580FF;
+// The palette: a neutral dark ground, as a phone's own messaging app has it in
+// its dark mode, with one accent per app. Everything is flat; nothing glows or
+// gradients, so the app reads as part of the phone rather than a concept mock.
+constexpr uint32_t kBg = 0x0F1013FF;
+constexpr uint32_t kBar = 0x1A1C21FF;       // header and tab strip
+constexpr uint32_t kCard = 0x1B1D23FF;
+constexpr uint32_t kCardUnread = 0x242730FF;
+constexpr uint32_t kCardSelected = 0x32363FFF;
+constexpr uint32_t kBubble = 0x272A31FF;    // an incoming message
+constexpr uint32_t kHairline = 0xFFFFFF1E;
 constexpr uint32_t kText = 0xFFFFFFFF;
-constexpr uint32_t kDim = 0xC9C2D0FF;
-constexpr uint32_t kFaint = 0x8C8394FF;
-constexpr uint32_t kGreen = 0x2ED573FF;
-constexpr uint32_t kPink = 0xC77DFFFF;
-constexpr uint32_t kBlue = 0x3DA9FCFF;
-constexpr uint32_t kGrey = 0xB9A7C9FF;
-constexpr uint32_t kAmber = 0xFFB03AFF;
+constexpr uint32_t kDim = 0xB9BCC4FF;
+constexpr uint32_t kFaint = 0x7C808AFF;
+constexpr uint32_t kGreen = 0x25D366FF;
+constexpr uint32_t kPink = 0xE1306CFF;
+constexpr uint32_t kBlue = 0x2AABEEFF;
+constexpr uint32_t kGrey = 0x8E939EFF;
+constexpr uint32_t kAmber = 0xF5B43AFF;
 constexpr uint32_t kRed = 0xFF5C6CFF;
-constexpr uint32_t kAccent = 0xFF2E88FF;
-constexpr uint32_t kTabOff = 0x2C1C40FF;
-constexpr uint32_t kTabOn = 0xFF2E88FF;
+constexpr uint32_t kAccent = 0xE8EAEDFF;    // selected: white, with dark text on it
+constexpr uint32_t kOnAccent = 0x121418FF;
+constexpr uint32_t kTabOff = 0x1B1D23FF;
+constexpr uint32_t kTabOn = 0xFFFFFFFF;
 
 // Kept as the names the rest of the file draws with.
-constexpr uint32_t kCard = kGlass;
-constexpr uint32_t kCardUnread = kGlassUnread;
-constexpr uint32_t kCardSelected = kGlassSelected;
-// A read card is visibly darker than an unread one, not a shade apart.
-constexpr uint32_t kCardRead = 0x21132FFF;
+constexpr uint32_t kCardRead = kCard;
 
 // The phone screen is 512 x 1024, and a text size of 0.03 is 30 pixels. Every
 // number below is a fraction of that screen, so the layout is the same at any
@@ -231,7 +227,7 @@ void drawKeyboard(const UiState& ui) {
     constexpr float panelW = 1.0f - 2.0f * panelX;
     constexpr float panelY = 0.545f;
     constexpr float panelH = 0.330f;
-    box(panelX, panelY, panelW, panelH, 0x0D1420F2, 0.020f);
+    box(panelX, panelY, panelW, panelH, 0x121418F2, 0.020f);
 
     constexpr float ch = 0.062f;
     constexpr float gap = 0.010f;
@@ -246,9 +242,9 @@ void drawKeyboard(const UiState& ui) {
         for (int i = 0; i < n; ++i) {
             const float x = x0 + (float)i * (cw + gap);
             const bool focus = row == ui.kbRow && i == ui.kbCol;
-            box(x, y, cw, ch, focus ? kTabOn : 0x1A2432FF, 0.012f);
+            box(x, y, cw, ch, focus ? kTabOn : 0x1B1D23FF, 0.012f);
             const std::string key(1, kKbLetters[row][i]);
-            textIn(key, x + cw / 2.0f, y, ch, 0.026f, focus ? 0xFFFFFFFF : kText, 1, 2);
+            textIn(key, x + cw / 2.0f, y, ch, 0.026f, focus ? kOnAccent : kText, 1, 2);
         }
     }
 
@@ -259,8 +255,8 @@ void drawKeyboard(const UiState& ui) {
     for (int i = 0; i < 4; ++i) {
         const float x = ax + (float)i * (aw + ag);
         const bool focus = ui.kbRow == 3 && ui.kbCol == i;
-        box(x, ay, aw, ch, focus ? kTabOn : 0x1A2432FF, 0.012f);
-        textIn(kKbActions[i], x + aw / 2.0f, ay, ch, 0.024f, focus ? 0xFFFFFFFF : kText, 1);
+        box(x, ay, aw, ch, focus ? kTabOn : 0x1B1D23FF, 0.012f);
+        textIn(kKbActions[i], x + aw / 2.0f, ay, ch, 0.024f, focus ? kOnAccent : kText, 1);
     }
 }
 
@@ -269,16 +265,15 @@ void drawKeyboard(const UiState& ui) {
 // measured, so a label can never land on another. There are no signal bars:
 // at the size the phone is drawn on screen they were a smudge over the text.
 void drawHeader(const Store& store) {
-    text("GTAndroid Link", kMargin, 0.022f, 0.044f, kText, 0, 2);
+    // The bar the phone's own apps have: the app's name, and under it how the
+    // link stands. Two fixed columns, so a label can never land on another.
+    drawRect(0.0f, 0.0f, 1.0f, 0.118f, kBar);
+    text("GTAndroid Link", kMargin, 0.020f, 0.044f, kText, 0, 2);
 
     const LinkStatus link = store.status();
     const std::string label = stateLabel(link.state);
     const uint32_t stateCol = stateColor(link.state);
 
-    // Two fixed columns: the state, then what it means beside it. The second
-    // used to start wherever the first was measured to end, so a measurement
-    // that came back short put the two on top of each other. The line sits
-    // below the title with room for the title's descenders.
     constexpr float dot = 0.013f;
     constexpr float restX = kMargin + 0.250f;
     const float stateX = kMargin + dot + 0.010f;
@@ -287,16 +282,14 @@ void drawHeader(const Store& store) {
          stateCol);
 
     std::string rest;
-    const uint32_t restCol = kDim;
     if (link.state == LinkState::Connected) {
         const size_t unread = store.unread();
-        rest = unread > 0 ? plural(unread, "new", "new")
+        rest = unread > 0 ? plural(unread, "new notification", "new notifications")
                           : std::string("all caught up");
-        if (unread > 0) rest = plural(unread, "new notification", "new notifications");
     } else {
         rest = link.detail.empty() ? std::string("Phone Link is not running") : link.detail;
     }
-    text(truncateToWidth(rest, kRight - restX, 0.024f, 0), restX, 0.084f, 0.024f, restCol);
+    text(truncateToWidth(rest, kRight - restX, 0.024f, 0), restX, 0.084f, 0.024f, kDim);
 }
 
 void drawTabs(int active) {
@@ -311,128 +304,144 @@ void drawTabs(int active) {
         box(x, tabY, tabW, tabH, on ? kTabOn : kTabOff, tabH / 2.0f);
         const std::string name = wideToUtf8(tabName(i));
         textIn(truncateToWidth(name, tabW - 0.018f, 0.027f, 2), x + tabW / 2.0f, tabY, tabH,
-               0.027f, on ? 0xFFFFFFFF : kDim, 1, 2);
+               0.027f, on ? kOnAccent : kDim, 1, 2);
     }
 }
 
-// One notification. The type is large on purpose: the phone is drawn well
-// below its own 512 x 1024 size, so small text there is not text any more.
+// One conversation in the list, as a messaging app lists its threads: a round
+// picture with the sender's initial, the sender's name with the time of the
+// newest message at the right edge, and the newest message under it. An unread
+// conversation is a lighter card with its name in white and a count of the
+// messages not read; a read one is darker and greyer. The type is large on
+// purpose: the phone is drawn well below its own 512 x 1024 size.
 void drawRow(const Notif& n, float y, bool selected) {
     const uint32_t accent = appColor(n.app);
-    // Read and unread are further apart than a shade of fill: a read card is
-    // visibly darker and its text dimmer, so marking one read shows at once.
     box(kMargin, y, kRight - kMargin, kRowH,
-        selected ? kCardSelected : (n.unread ? kCardUnread : kCardRead), 0.024f);
-    outline(kMargin, y, kRight - kMargin, kRowH, selected ? 0xFF2E8888 : kHairline, 0.024f,
-            0.002f);
+        selected ? kCardSelected : (n.unread ? kCardUnread : kCardRead), 0.022f);
+    if (selected) outline(kMargin, y, kRight - kMargin, kRowH, 0xFFFFFF66, 0.022f, 0.002f);
 
-    if (n.unread || selected)
-        drawRect(kMargin + 0.008f, y + 0.020f, 0.004f, kRowH - 0.040f, accent);
-
-    // A round badge with the app's first letter, the way a phone app shows who
-    // a message is from. The game has no picture of these apps, and the release
-    // file carries no textures, so it is drawn here.
-    constexpr float avatar = 0.046f;
-    const float avatarX = kMargin + 0.022f;
-    const float avatarY = y + 0.014f;
+    constexpr float avatar = 0.062f;
+    const float avatarX = kMargin + 0.016f;
+    const float avatarY = y + 0.016f;
     box(avatarX, avatarY, avatar, avatar, n.unread ? accent : kGrey, avatar / 2.0f);
-    const std::string initial = firstGlyph(n.app);
-    textIn(initial, avatarX + avatar / 2.0f, avatarY, avatar, 0.028f, 0x12081AFF, 1, 2);
+    textIn(firstGlyph(n.title.empty() ? n.app : n.title), avatarX + avatar / 2.0f, avatarY, avatar,
+           0.034f, kOnAccent, 1, 2);
 
-    constexpr float left = 0.146f;
-    constexpr float right = kRight;
+    constexpr float left = kMargin + 0.016f + avatar + 0.018f;
+    constexpr float right = kRight - 0.016f;
 
-    // Top line: the app on the left, the time on the right, and for a read
-    // notification a small green "Read" between them. Each has a room of its
-    // own, so none of them can be pushed into another.
-    constexpr float timeRoom = 0.100f;
+    // The name, and at the right edge the time (or, for an unread conversation,
+    // how many messages are waiting).
     const std::string when = n.created > 0 ? relativeText(n.created) : std::string();
-    float catRight = right - timeRoom;
-    if (!when.empty())
-        textRight(truncateToWidth(when, timeRoom, 0.022f, 0), right, y + 0.008f, 0.028f, 0.022f,
-                  0xD8D2E4FF);
-    if (!n.unread)
-        catRight = textRight("Read", catRight - 0.010f, y + 0.008f, 0.028f, 0.020f, kGreen) -
-                   0.010f;
-    const std::string cat = truncateToWidth(n.app, catRight - left, 0.022f, 2);
-    text(cat, left, y + 0.008f, 0.022f, n.unread ? accent : kFaint, 0, 2);
-
-    // The sender, one line, with room for the replied mark when there is one.
-    float senderRight = right;
-    if (n.replied) {
-        senderRight = textRight("replied", right, y + 0.034f, 0.030f, 0.020f, kGreen) - 0.012f;
+    float nameRight = right;
+    if (n.unread && n.messages > 1) {
+        const std::string count = std::to_string(n.messages);
+        constexpr float pillH = 0.030f;
+        const float pillW = (std::max)(0.034f, widthOf(count, 0.022f, 0) + 0.016f);
+        box(right - pillW, y + 0.022f, pillW, pillH, accent, pillH / 2.0f);
+        textIn(count, right - pillW / 2.0f, y + 0.022f, pillH, 0.022f, kOnAccent, 1, 0);
+        nameRight = right - pillW - 0.012f;
+    } else if (!when.empty()) {
+        nameRight = textRight(when, right, y + 0.018f, 0.036f, 0.022f,
+                              n.unread ? accent : kFaint, 0) - 0.012f;
     }
-    const std::string sender =
-        truncateToWidth(n.title.empty() ? n.app : n.title, senderRight - left, 0.034f, 2);
-    text(sender, left, y + 0.034f, 0.034f, n.unread ? kText : 0xB6ACC4FF, 0, 2);
+    const std::string name =
+        truncateToWidth(n.title.empty() ? n.app : n.title, nameRight - left, 0.031f, 0);
+    text(name, left, y + 0.017f, 0.031f, n.unread ? kText : 0xC2C5CCFF, 0, 0);
+    if (n.replied) {
+        textRight("replied", nameRight, y + 0.016f, 0.036f, 0.020f, kGreen, 0);
+    }
 
-    // The message over two lines below the sender, broken at its spaces. The
-    // lines are sized so the second one ends inside the card, not under the
-    // next one.
+    // The newest message over two lines, broken at its spaces.
     const std::vector<std::string> lines = wrapToWidth(n.body, right - left, 0.026f, 0, 2);
-    float lineY = y + 0.076f;
+    float lineY = y + 0.060f;
     for (const auto& line : lines) {
-        text(line, left, lineY, 0.026f, n.unread ? 0xEFEAF6FF : 0x9C92A8FF);
-        lineY += 0.029f;
+        text(line, left, lineY, 0.026f, n.unread ? 0xE4E6EAFF : 0x8A8E98FF, 0, 0);
+        lineY += 0.030f;
     }
 }
 
-// One notification opened as a thread: who sent it, the message in a bubble the
-// way a phone app shows it, and the reply when there is one. A long message
-// scrolls here instead of being cut off in the list.
+// A conversation, the way a messaging app shows one: the sender in a bar at
+// the top, and the messages as bubbles down the screen with the newest at the
+// bottom. A long conversation scrolls; what does not fit is counted at the top.
+void drawConversation(const std::vector<Notif>& messages, const Notif& latest, int scroll,
+                      bool withBack) {
+    drawRect(0.0f, 0.0f, 1.0f, 0.118f, kBar);
+    drawRect(0.0f, 0.117f, 1.0f, 0.002f, kHairline);
+
+    float x = kMargin;
+    if (withBack) {
+        textIn("<", kMargin, 0.034f, 0.050f, 0.038f, kText, 0, 0);
+        x = kMargin + 0.046f;
+    }
+    constexpr float avatar = 0.048f;
+    const uint32_t accent = appColor(latest.app);
+    box(x, 0.034f, avatar, avatar, accent, avatar / 2.0f);
+    textIn(firstGlyph(latest.title.empty() ? latest.app : latest.title), x + avatar / 2.0f, 0.034f,
+           avatar, 0.028f, kOnAccent, 1, 2);
+    const float nameX = x + avatar + 0.014f;
+    const std::string name = latest.title.empty() ? latest.app : latest.title;
+    text(truncateToWidth(name, kRight - nameX, 0.032f, 0), nameX, 0.031f, 0.032f, kText, 0, 0);
+    const std::string sub = latest.app + "  \xC2\xB7  " + plural(messages.size(), "message", "messages");
+    text(truncateToWidth(sub, kRight - nameX, 0.022f, 0), nameX, 0.070f, 0.022f, kDim, 0, 0);
+
+    // The messages, stacked up from the bottom of the screen.
+    constexpr float top = 0.134f;
+    constexpr float bottom = 0.836f;
+    constexpr float bubbleW = 0.740f;
+    constexpr float pad = 0.018f;
+    constexpr float lineH = 0.031f;
+    constexpr float size = 0.026f;
+    constexpr float stampH = 0.024f;
+    constexpr float gap = 0.012f;
+    float y = bottom;
+    int skipped = 0;
+    const int end = (std::max)(0, (int)messages.size() - scroll);
+    for (int i = end - 1; i >= 0; --i) {
+        const Notif& msg = messages[(size_t)i];
+        const std::vector<std::string> lines = wrapToWidth(msg.body, bubbleW - 2.0f * pad, size, 0, 400);
+        const float bubbleH = 0.022f + (float)lines.size() * lineH;
+        const float blockH = bubbleH + stampH + gap;
+        if (y - blockH < top) { ++skipped; continue; }
+        y -= blockH;
+        // The widest line gives the bubble its width, as a message app's do.
+        float textW = 0.0f;
+        for (const auto& line : lines) textW = (std::max)(textW, widthOf(line, size, 0));
+        const float w = (std::min)(bubbleW, textW + 2.0f * pad);
+        const float bx = kMargin;
+        box(bx, y, w, bubbleH, kBubble, 0.020f);
+        if (msg.unread) drawRect(bx, y + 0.008f, 0.005f, bubbleH - 0.016f, accent);
+        float ty = y + 0.011f;
+        for (const auto& line : lines) {
+            text(line, bx + pad, ty, size, 0xECEEF2FF, 0, 0);
+            ty += lineH;
+        }
+        const std::string stamp = msg.created > 0 ? clockText(msg.created) : std::string();
+        if (!stamp.empty())
+            textIn(stamp, bx + w, y + bubbleH, stampH, 0.019f, kFaint, 2, 0);
+        y -= 0.006f;
+    }
+    if (skipped > 0)
+        textIn(std::to_string(skipped) + " older message" + (skipped == 1 ? "" : "s") + " above",
+               0.5f, top + 0.004f, 0.036f, 0.022f, kDim, 1, 0);
+    else if (scroll > 0)
+        textIn("Newer messages below", 0.5f, bottom, 0.036f, 0.020f, kDim, 1, 0);
+}
+
+// One conversation opened from the list, with a reply bar under it.
 void drawDetail(const Store& store, const UiState& ui) {
     const std::vector<Notif> inbox = visibleItems(store, ui.tab);
     if (inbox.empty()) return;
     const int at = (std::max)(0, (std::min)(ui.selected, (int)inbox.size() - 1));
-    const Notif& selected = inbox[(size_t)at];
-    const std::vector<Notif> messages = conversationItems(store, selected);
+    const std::vector<Notif> messages = conversationItems(store, inbox[(size_t)at]);
     if (messages.empty()) return;
-    const uint32_t accent = appColor(selected.app);
-    constexpr float avatar = 0.052f;
-    box(kMargin, 0.130f, avatar, avatar, accent, avatar / 2.0f);
-    textIn(firstGlyph(selected.title.empty() ? selected.app : selected.title),
-           kMargin + avatar / 2.0f, 0.130f, avatar, 0.030f, 0x12081AFF, 1, 2);
-    const float nameX = kMargin + avatar + 0.016f;
-    const std::string name = selected.title.empty() ? selected.app : selected.title;
-    text(truncateToWidth(name, kRight - nameX, 0.034f, 2), nameX, 0.130f, 0.034f, kText, 0, 2);
-    text(truncateToWidth(selected.app, kRight - nameX, 0.022f, 0),
-         nameX, 0.170f, 0.022f, kDim, 0, 2);
-    drawRect(kMargin, 0.208f, kRight - kMargin, 0.002f, kHairline);
-
-    // Newest messages sit at the bottom, as in a normal SMS conversation.
-    constexpr float top = 0.232f;
-    constexpr float bottom = 0.900f;
-    constexpr float bubbleW = 0.790f;
-    constexpr int maxLines = 3;
-    float y = bottom;
-    int skipped = 0;
-    const int end = (std::max)(0, (int)messages.size() - ui.detailScroll);
-    for (int i = end - 1; i >= 0; --i) {
-        const Notif& msg = messages[(size_t)i];
-        const std::vector<std::string> lines = wrapToWidth(msg.body, bubbleW - 0.050f, 0.025f, 0, 400);
-        const int shown = (std::min)((int)lines.size(), maxLines);
-        const float bubbleH = 0.034f + (float)shown * 0.032f;
-        const float blockH = bubbleH + 0.034f;
-        if (y - blockH < top) { ++skipped; continue; }
-        y -= blockH;
-        const float x = kMargin + 0.006f;
-        box(x, y + 0.020f, bubbleW, bubbleH, 0xEFEAF6FF, 0.018f);
-        const std::string stamp = msg.created > 0 ? relativeText(msg.created) : std::string();
-        text(stamp, x + 0.018f, y, 0.020f, kFaint, 0, 2);
-        clipBegin(x + 0.016f, y + 0.029f, bubbleW - 0.032f, bubbleH - 0.034f);
-        float ty = y + 0.034f;
-        for (int j = (int)lines.size() - shown; j < (int)lines.size(); ++j) {
-            text(lines[(size_t)j], x + 0.026f, ty, 0.025f, 0x1A1026FF);
-            ty += 0.032f;
-        }
-        clipEnd();
-        y -= 0.006f;
+    drawConversation(messages, messages.back(), ui.detailScroll, true);
+    if (!ui.composer) {
+        box(kMargin, 0.850f, kRight - kMargin, 0.050f, kCard, 0.025f);
+        textIn("Reply", kMargin + 0.022f, 0.850f, 0.050f, 0.026f, kDim, 0, 0);
     }
-    if (skipped > 0)
-        textIn(std::to_string(skipped) + " older message(s) above", 0.5f, top, 0.040f, 0.022f, kDim, 1, 2);
-    else if (ui.detailScroll > 0)
-        textIn("Newer messages below", 0.5f, bottom, 0.040f, 0.020f, kDim, 1, 2);
 }
+
 void drawEmpty(const Store& store) {
     const float cx = 0.5f;
     const char* title = store.ready() ? "No notifications" : "Waiting for Windows";
@@ -499,6 +508,7 @@ std::vector<Notif> visibleItems(const Store& store, int tab) {
         if (found == out.end()) out.push_back(n);
         else {
             const bool unread = found->unread || n.unread;
+            ++found->messages;
             if (n.created > found->created || (n.created == found->created && n.id > found->id))
                 *found = n;
             found->unread = unread;
@@ -543,82 +553,32 @@ int buildNameLayer() {
     return layer;
 }
 
-int buildCardLayer(const Notif& n) {
-    const int layer = layerBegin(0);
-    if (layer < 0) return -1;
-    const uint32_t accent = appColor(n.app);
+int buildCardLayer(const Store& store, const Notif& n, int layer) {
+    const int l = layerBegin(layer);
+    if (l < 0) return -1;
 
-    drawGradient(0.0f, 0.0f, 1.0f, 1.0f, kBgTop, kBg, 0, 0.0f, 0.0f);
-    drawGradient(0.0f, 0.0f, 1.0f, 0.300f, 0xFF2E8838, 0xFF2E8800, 0, 0.0f, 0.0f);
-    drawRect(0.0f, 0.0f, 1.0f, 0.006f, accent);
+    // The game's own text card, with our page under it: the conversation the
+    // message belongs to, newest at the bottom, so the card reads as a message
+    // app does when a text comes in.
+    const std::vector<Notif> messages = conversationItems(store, n);
+    const Notif latest = messages.empty() ? n : messages.back();
+    drawRect(0.0f, 0.0f, 1.0f, 1.0f, kBg);
+    drawConversation(messages.empty() ? std::vector<Notif>{n} : messages, latest, 0, false);
 
-    // The app, its accent, and the time on the right, all measured.
-    text(n.app, 0.075f, 0.062f, 0.034f, accent, 0, 2);
-    const std::string when = n.created > 0 ? relativeText(n.created) : std::string();
-    if (!when.empty()) textRight(when, 0.925f, 0.062f, 0.040f, 0.024f, kFaint);
-
-    drawRect(0.075f, 0.140f, 0.850f, 0.002f, 0xFFFFFF14);
-
-    const std::string sender =
-        truncateToWidth(n.title.empty() ? n.app : n.title, 0.850f, 0.060f, 2);
-    text(sender, 0.075f, 0.180f, 0.060f, kText, 0, 2);
-
-    // The message, wrapped a word at a time to the width of the card, eight
-    // lines at most; the last line gets an ellipsis if there was more.
-    float y = 0.280f;
-    constexpr float lineH = 0.056f;
-    constexpr float size = 0.036f;
-    constexpr float wrapW = 0.850f;
-    int lines = 0;
-    std::vector<std::string> words;
-    {
-        size_t pos = 0;
-        const std::string rest = n.body;
-        while (pos < rest.size()) {
-            const size_t sp = rest.find(' ', pos);
-            const std::string word = rest.substr(pos, sp == std::string::npos ? sp : sp - pos);
-            if (!word.empty()) words.push_back(word);
-            if (sp == std::string::npos) break;
-            pos = sp + 1;
-        }
-    }
-    std::string cur;
-    for (const auto& word : words) {
-        const std::string tryCur = cur.empty() ? word : cur + " " + word;
-        if (getTextWidth(tryCur.c_str(), size) <= wrapW) {
-            cur = tryCur;
-            continue;
-        }
-        if (!cur.empty()) {
-            text(cur, 0.075f, y, size, kDim);
-            y += lineH;
-            if (++lines >= 8) {
-                cur.clear();
-                break;
-            }
-            cur = word;
-            if (getTextWidth(cur.c_str(), size) > wrapW) cur = truncateToWidth(cur, wrapW, size, 0);
-        } else {
-            cur = truncateToWidth(word, wrapW, size, 0);
-        }
-    }
-    if (!cur.empty() && lines < 8) text(cur, 0.075f, y, size, kDim);
-
-    if (n.replied) text("Replied", 0.075f, 0.862f, 0.026f, kGreen);
-    text("Phone key: put it away", 0.925f, 0.862f, 0.024f, kFaint, 2);
+    const std::string when = latest.created > 0 ? relativeText(latest.created) : std::string();
+    if (!when.empty()) textRight(when, kRight, 0.034f, 0.048f, 0.022f, kDim, 0);
+    if (latest.replied) text("Replied", kMargin, 0.930f, 0.022f, kGreen, 0, 0);
+    text("Phone key: put it away", kRight, 0.930f, 0.022f, kFaint, 2, 0);
 
     layerEnd();
-    return layer;
+    return l;
 }
 
 int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     const int layer = layerBegin(0);
     if (layer < 0) return -1;
 
-    drawGradient(0.0f, 0.0f, 1.0f, 1.0f, kBgTop, kBg, 0, 0.0f, 0.0f);
-    drawGradient(0.0f, 0.0f, 1.0f, 0.300f, 0xFF2E8844, 0xFF2E8800, 0, 0.0f, 0.0f);
-    drawGradient(0.0f, 0.0f, 1.0f, 0.070f, 0xFF4FA82E, 0xFF2E8800, 0, 0.0f, 0.0f);
-    drawRect(0.0f, 0.118f, 1.0f, 0.0015f, kHairline);
+    drawRect(0.0f, 0.0f, 1.0f, 1.0f, kBg);
 
     if (!ui.settings && !ui.detail) {
         drawHeader(store);
@@ -667,7 +627,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
             }
         }
         if (ui.padKb) {
-            box(0.030f, 0.470f, 1.0f - 0.060f, 0.058f, 0x101826F2, 0.016f);
+            box(0.030f, 0.470f, 1.0f - 0.060f, 0.058f, 0x121418F2, 0.016f);
             textIn(who, 0.046f, 0.470f, 0.058f, 0.024f, kDim, 0, 2);
             const float whoW = (std::min)(widthOf(who, 0.024f, 2), 0.40f);
             const float draftX = 0.046f + whoW + 0.016f;
@@ -679,7 +639,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
             }
             drawKeyboard(ui);
         } else {
-            box(kMargin, 0.858f, kRight - kMargin, 0.094f, 0x101826F2, 0.016f);
+            box(kMargin, 0.858f, kRight - kMargin, 0.094f, 0x121418F2, 0.016f);
             textIn(who, kMargin + 0.018f, 0.858f, 0.030f, 0.024f, kDim, 0, 2);
             const std::string shown =
                 truncateToWidth(ui.draft, kRight - kMargin - 0.036f, 0.032f, 0);
@@ -697,7 +657,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     if (ui.settings) {
         // Opaque: the header behind a see-through sheet read as its own ghost
         // text over the title.
-        drawRect(0.0f, 0.0f, 1.0f, 1.0f, 0x0A0612FF);
+        drawRect(0.0f, 0.0f, 1.0f, 1.0f, kBg);
         text("Settings", kMargin, 0.052f, 0.044f, kText, 0, 2);
         drawRect(kMargin, 0.112f, kRight - kMargin, 0.002f, kHairline);
 
@@ -713,14 +673,14 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
             {"Notifications from", sourceName(ui.source), false},
             {"Reply mode", replyName(ui.replyMode), false},
             {"Mark all read", "", true},
-            {"Read the database again", "", true},
+            {"Refresh now", "", true},
         };
         constexpr int kRowN = 7;
         for (int i = 0; i < kRowN; ++i) {
             const bool sel = i == ui.setRow;
             const float y = kSettingsTop + (float)i * kSettingsStep;
-            box(0.036f, y, 0.908f, kSettingsHeight, sel ? kAccent : 0x1A1226F7, 0.020f);
-            outline(0.036f, y, 0.908f, kSettingsHeight, sel ? 0xFF6EAEFF : kHairline, 0.020f,
+            box(0.036f, y, 0.908f, kSettingsHeight, sel ? kAccent : kCard, 0.020f);
+            outline(0.036f, y, 0.908f, kSettingsHeight, sel ? 0xFFFFFFFF : kHairline, 0.020f,
                     0.002f);
             const std::string value = rows[i].value ? rows[i].value : "";
             constexpr float valueRight = 0.944f - 0.020f;
@@ -728,13 +688,13 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
             const float labelRoom =
                 (std::max)(0.060f, valueRight - 0.150f - labelX);  // leave the value room
             textIn(truncateToWidth(rows[i].label, labelRoom, 0.030f, 2), labelX, y,
-                   kSettingsHeight, 0.030f, sel ? 0x120A18FF : kText, 0, 2);
+                   kSettingsHeight, 0.030f, sel ? kOnAccent : kText, 0, 2);
             if (!value.empty()) {
                 textRight(truncateToWidth(value, 0.140f, 0.028f, 2), valueRight, y,
-                          kSettingsHeight, 0.028f, sel ? 0x120A18FF : kDim, 2);
+                          kSettingsHeight, 0.028f, sel ? kOnAccent : kDim, 2);
             } else {
                 textIn(">", valueRight, y, kSettingsHeight, 0.030f,
-                       sel ? 0x120A18FF : kAccent, 2, 2);
+                       sel ? kOnAccent : kAccent, 2, 2);
             }
         }
     }
@@ -756,17 +716,22 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
         text(shown, kMargin, statusY, 0.024f, color);
     }
 
-    // One line of hints: what the buttons do here.
+    // One line of hints: what the buttons do here. Space is Select on the
+    // phone, as it is in the game's own apps.
     const float hintY = 0.918f;
-    const char* hintText = "Up/Down select   Enter reply   M read   S settings   Backspace back";
-    if (ui.settings) hintText = "Enter change   Backspace close";
-    else if (ui.detail) hintText = "Up/Down scroll   Enter reply   Esc back";
-    else if (ui.composer && ui.padKb) hintText = "D-pad move   A type   B back   Y space   X send";
+    const char* hintText = "Up/Down choose   Space open   M read   S settings   Back back";
+    if (ui.settings) hintText = "Up/Down choose   Space change   Back close";
+    else if (ui.composer && ui.padKb) hintText = "D-pad move   A type   B delete   Y space   X send";
     else if (ui.composer) hintText = "Enter send   Esc cancel   Backspace delete   Ctrl+V paste";
+    else if (ui.detail && ui.padKind != 0)
+        hintText = ui.padKind == VH_PAD_PLAYSTATION
+                       ? "Cross reply   Circle back   Square read   Up/Down scroll"
+                       : "A reply   B back   X read   Up/Down scroll";
+    else if (ui.detail) hintText = "Space reply   Up/Down scroll   Back back";
     else if (ui.padKind != 0)
         hintText = ui.padKind == VH_PAD_PLAYSTATION
-                       ? "Cross reply   Circle back   Square read   Triangle settings"
-                       : "A reply   B back   X read   Y settings   LB/RB tabs";
+                       ? "Cross open   Circle back   Square read   Triangle refresh"
+                       : "A open   B back   X read   Y refresh   LB/RB tabs";
     text(truncateToWidth(hintText, kRight - kMargin, 0.022f, 0), kMargin, hintY, 0.022f, kDim);
 
     layerEnd();
