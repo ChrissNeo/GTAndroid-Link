@@ -862,7 +862,7 @@ void placeCards() {
 void scriptMain() {
     vs::nameThisThread("the phone app");
     vs::setStage("starting: reading the settings and adding the tile");
-    vlog("GTAndroid Link 1.2.8 starting");
+    vlog("GTAndroid Link 1.2.9 starting");
     loadConfig();  // adds the tile with the configured icon
 
     vs::setStage("starting: the phone events and the ViceMenu page");
