@@ -77,12 +77,28 @@ versions before 1.2.3) and `-source.zip`.
 
 ## Install
 
-### Upgrading from an older version
+### With Palm or another mod manager
 
-Take the old `GTAndroidLink.asi` out of the mods folder first. Keep
-`GTAndroidLink.ini`: your changes survive, and new keys are added with their
-defaults when missing. `[filter] source` has changed meaning in 1.2.3 (see
-[Settings](#settings)); if you had set it by hand, check it once.
+[Palm](https://github.com/signup098ezxs/Palm) installs a release asset whose
+plugin sits at the root of the archive, which is what the release file is, and
+keeps a mod up to date when it knows the mod's source. Two ways for it to know
+this one:
+
+- **Add the repository as a source**: in Palm, Settings > Mod sources, paste
+  `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
+  from this repository's releases, with Palm's checks first.
+- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.9.zip` anywhere
+  on Palm. The plugin's file states its version (`ProductVersion 1.2.9`), so the
+  tile shows it, and once its **Change source** points at this repository,
+  updates are offered the same way.
+
+A listing that makes you download the archive by hand comes from a download
+site (GTA6-Mods.io and the like), not from this repository: those sites' files
+are for people, so Palm can only open the page for you. Install from the
+repository instead, as above, and Palm does the download itself. Palm also
+lists repositories GitHub tags as GTA VI mods (`gta6-mods`, `vicehook`);
+whether this repository appears that way is decided by the topics on its
+GitHub page.
 
 ### With VODKA
 
@@ -113,29 +129,6 @@ writes:
 install.bat -Mod C:\path\to\GTAndroidLink-1.2.9-vicehook.zip
 ```
 
-### With Palm or another mod manager
-
-[Palm](https://github.com/signup098ezxs/Palm) installs a release asset whose
-plugin sits at the root of the archive, which is what the release file is, and
-keeps a mod up to date when it knows the mod's source. Two ways for it to know
-this one:
-
-- **Add the repository as a source**: in Palm, Settings > Mod sources, paste
-  `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
-  from this repository's releases, with Palm's checks first.
-- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.9.zip` anywhere
-  on Palm. The plugin's file states its version (`ProductVersion 1.2.9`), so the
-  tile shows it, and once its **Change source** points at this repository,
-  updates are offered the same way.
-
-A listing that makes you download the archive by hand comes from a download
-site (GTA6-Mods.io and the like), not from this repository: those sites' files
-are for people, so Palm can only open the page for you. Install from the
-repository instead, as above, and Palm does the download itself. Palm also
-lists repositories GitHub tags as GTA VI mods (`gta6-mods`, `vicehook`);
-whether this repository appears that way is decided by the topics on its
-GitHub page.
-
 The release zip carries `mod.json`, from which Palm reads that the mod needs
 ViceHook (0.35.0 or newer) and the game build it is made for, so its check
 shows what it is checking against. `GTAndroidLink.ini` and
@@ -157,8 +150,7 @@ published, the repository as a source is the way to install.
 3. On the phone, **Settings > Notifications > WhatsApp** (and Instagram) and allow
    notifications. In Phone Link's notification settings, make sure the apps are
    not turned off.
-4. Turn off **Do not disturb** / Focus assist while you play, or Windows will not
-   show the banners the mod reads.
+4. Turn off **Do not disturb** / Focus assist on your phone while you play and keep it only on silent/vibration mode. This mod is intended to creatively bypass Windows DND in an immersive way to not distract you from the game.
 
 If a notification never appears, send one while the game is closed and check that
 it shows in the Windows notification centre. The mod reads the same list.
