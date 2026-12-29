@@ -9,7 +9,7 @@
   "gameVersion": "1.0.2.1",
   "category": "Gameplay & UI",
   "repository": "https://github.com/ChrissNeo/GTAndroid-Link",
-  "releaseAsset": "GTAL-1.2.8.zip",
+  "releaseAsset": "GTAL-1.2.9.zip",
   "installTarget": "vodka-mods",
   "files": [
     "GTAndroidLink.asi"
