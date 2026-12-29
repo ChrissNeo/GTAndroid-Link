@@ -17,6 +17,16 @@
 #include "ui.hpp"
 #include "util.hpp"
 
+// The plugin's version, from the VERSION file at the repository's root: the
+// build writes version.h next to the object files. Without it (an IDE's own
+// build) the plugin says it is a development build.
+#if __has_include("version.h")
+#include "version.h"
+#endif
+#ifndef GTAL_VERSION
+#define GTAL_VERSION "dev build"
+#endif
+
 using vs::vlog;
 
 namespace {
@@ -60,12 +70,25 @@ HANDLE g_pollThread = nullptr;
 HANDLE g_pollWake = nullptr;
 
 bool g_selected = false;   // our tile was chosen on the phone
-bool g_screenActive = false;
+bool g_screenActive = false;  // the app is up and takes the input
+// The app was closed with a button that is still down. Its input block stays
+// until that button is up: a block released on the frame of the press lets the
+// same press through to the game, which then acts on the home screen as if the
+// player had chosen an item there (the Reminders card, for one).
+bool g_holdUntilRelease = false;
+int64_t g_activeSinceMs = 0;  // when the app last came up, to ignore the key that opened it
 int g_owner = 0;
 int g_page = 0;
 int g_itemPopups = -1, g_itemReply = -1, g_itemSource = -1, g_itemBadge = -1,
     g_itemOpenPhone = -1;
 int64_t g_pendingReply = 0;
+// A refresh asked for from the settings: the poll whose result is reported.
+bool g_refreshPending = false;
+uint64_t g_refreshAfterPolls = 0;
+int64_t g_refreshAskedMs = 0;
+// The worker's reads, so a refresh can be answered with the read after it.
+std::atomic<uint64_t> g_polls{0};
+std::atomic<bool> g_pollBusy{false};
 size_t g_lastUnread = 0;
 uint64_t g_icon = 0;
 
@@ -122,7 +145,7 @@ LONG CALLBACK crashNote(EXCEPTION_POINTERS* ep) {
     file += L"GTAndroidLink-crash.txt";
     char buf[640];
     const int n = snprintf(buf, sizeof(buf),
-        "GTAndroid Link 1.2.9 - the game crashed while it was running.\r\n"
+        "GTAndroid Link " GTAL_VERSION " - the game crashed while it was running.\r\n"
         "Exception 0x%08lX at address %p.\r\n"
         "It happened %s GTAndroidLink.asi at offset 0x%llX.\r\n"
         "Thread %lu was: %s.\r\n"
@@ -212,6 +235,40 @@ void closeComposer() {
 void closeSettings() {
     if (!g_ui.settings) return;
     g_ui.settings = false;
+    g_ui.touch();
+}
+
+// Puts the app away: the phone's home screen is back. The input block stays
+// until the button or key that did it is released (see g_holdUntilRelease).
+void closeApp() {
+    g_selected = false;
+    g_ui.detail = false;
+    closeComposer();
+    closeSettings();
+    g_holdUntilRelease = true;
+    g_ui.touch();
+}
+
+// Asks the worker to read the database now, and says so until it has.
+void refreshNow() {
+    requestPoll();
+    g_refreshPending = true;
+    g_refreshAfterPolls = g_polls.load() + (g_pollBusy.load() ? 1u : 0u);
+    g_refreshAskedMs = vs::nowMs();
+    g_ui.status = "Refreshing...";
+    g_ui.statusUntil = vs::nowSec() + 12;
+    g_ui.touch();
+}
+
+// What the refresh found, once the worker has read the database.
+void refreshDone() {
+    g_refreshPending = false;
+    const vs::LinkStatus st = g_store.status();
+    const size_t unread = g_store.unread();
+    g_ui.status = "Updated: " + std::to_string(g_store.snapshot().size()) + " notifications, " +
+                  std::to_string(unread) + " unread";
+    if (st.state != vs::LinkState::Connected) g_ui.status += " (" + st.detail + ")";
+    g_ui.statusUntil = vs::nowSec() + 5;
     g_ui.touch();
 }
 
@@ -375,11 +432,7 @@ void activateSetting(int row) {
             g_ui.statusUntil = vs::nowSec() + 3;
             break;
         }
-        case 6:
-            requestPoll();
-            g_ui.status = "Refreshing notifications...";
-            g_ui.statusUntil = vs::nowSec() + 3;
-            break;
+        case 6: refreshNow(); break;
     }
     g_ui.touch();
 }
@@ -482,20 +535,26 @@ void handlePad(WORD pressed) {
         moveSelection((pressed & kPadDpadUp) ? -1 : 1);
     if (pressed & (kPadDpadLeft | kPadDpadRight | kPadLeftShoulder | kPadRightShoulder))
         switchTab((pressed & (kPadDpadLeft | kPadLeftShoulder)) ? -1 : 1);
-    if (pressed & kPadA) openComposer();
+    // A is Select, as in the phone's own apps: a conversation opens, and in
+    // one it opens the reply box.
+    if (pressed & kPadA) {
+        if (g_ui.detail) openComposer();
+        else {
+            g_ui.detail = true;
+            g_ui.detailScroll = 0;
+            g_ui.touch();
+        }
+    }
     if (pressed & kPadB) {
-        g_selected = false;
-        g_screenActive = false;
-        if (g_owner) { inputOwnerPop(g_owner); g_owner = 0; }
-        g_ui.touch();
+        if (g_ui.detail) {
+            g_ui.detail = false;  // back to the list
+            g_ui.touch();
+        } else {
+            closeApp();
+        }
     }
     if (pressed & kPadX) markSelectedRead();
-    if (pressed & kPadY) {
-        requestPoll();
-        g_ui.status = "Refreshing notifications...";
-        g_ui.statusUntil = vs::nowSec() + 3;
-        g_ui.touch();
-    }
+    if (pressed & kPadY) refreshNow();
     if (pressed & kPadRightThumb) {
         g_ui.settings = true;
         g_ui.setRow = 0;
@@ -505,13 +564,16 @@ void handlePad(WORD pressed) {
 
 void handleKey(int key) {
     g_lastInputPad = false;
+    // Space is the phone's own Select key, as Enter is; it types a space only
+    // in the reply box.
+    if (key == VK_SPACE && !g_ui.composer) key = VK_RETURN;
     if (g_ui.settings) {
         handleSettingsKey(key);
         return;
     }
     if (g_ui.composer) {
-        if (key == VK_ESCAPE) {
-            closeComposer();
+        if (key == VK_ESCAPE || (key == VK_BACK && g_ui.draft.empty())) {
+            closeComposer();  // Esc closes; Backspace closes once nothing is left to delete
             return;
         }
         if (key == VK_RETURN) {
@@ -551,13 +613,12 @@ void handleKey(int key) {
             g_ui.touch();
             return;
         }
-        g_selected = false;
-        g_screenActive = false;
-        if (g_owner) { inputOwnerPop(g_owner); g_owner = 0; }
-        g_ui.touch();
+        closeApp();
         return;
     }
+    if (g_ui.detail && (key == 'S' || key == 's')) return;  // S is settings from the list only
     if (key == 'S' || key == 's') {
+        g_ui.detail = false;
         g_ui.settings = true;
         g_ui.setRow = 0;
         g_ui.touch();
@@ -607,15 +668,14 @@ void handleKey(int key) {
         g_ui.touch();
         return;
     }
-    if (key == VK_SPACE && !g_ui.detail && !g_ui.settings && !g_ui.composer) {
-        // Space is the phone's native Select key.
-        g_ui.detail = true;
-        g_ui.detailScroll = 0;
-        g_ui.touch();
-        return;
-    }
-    if (key == VK_RETURN && g_ui.detail) {
-        openComposer();
+    if (key == VK_RETURN) {
+        // Select: a conversation opens from the list, and the reply box in one.
+        if (g_ui.detail) openComposer();
+        else {
+            g_ui.detail = true;
+            g_ui.detailScroll = 0;
+            g_ui.touch();
+        }
     }
 }
 
@@ -623,6 +683,9 @@ void onKey(DWORD key, WORD, BYTE, BOOL, BOOL, BOOL wasDown, BOOL isUp) {
     if (isUp || wasDown) return;
     if (key >= 0xC000 && key <= 0xC013) return;  // pad buttons: read through getPadState
     if (!g_screenActive) return;
+    // The key that chose the tile on the home screen (Space) is Select to the
+    // game and to us; the app is up now, so it must not also act inside it.
+    if (vs::nowMs() - g_activeSinceMs < 300) return;
     handleKey((int)key);
 }
 
@@ -749,7 +812,7 @@ void cbTestCard(int, int, int, void*) {
     n.title = "Brian";
     n.body = "The boat is ready. This is the game's own text-message card.";
     n.created = vs::nowSec();
-    const int layer = vs::buildCardLayer(n);
+    const int layer = vs::buildCardLayer(g_store, n, 0);
     const int id = hudTextCard("GTAndroid Link", "Brian: The boat is ready.", kStockPicture, 10.0f,
                                layer);
     if (!id) {
@@ -785,7 +848,10 @@ void cbStatus(int, int, int, void*) {
 
 DWORD WINAPI pollThread(void*) {
     while (g_run) {
+        g_pollBusy.store(true);
         g_store.poll();
+        g_pollBusy.store(false);
+        g_polls.fetch_add(1);
         if (!g_run) break;
         const DWORD interval = (DWORD)g_pollMs.load();
         if (g_pollWake) WaitForSingleObject(g_pollWake, interval);
@@ -844,7 +910,8 @@ void placeCards() {
             continue;
         }
         ++c.tries;
-        if (!c.layer) c.layer = vs::buildCardLayer(c.notif);
+        // The page is the whole conversation, as the app shows it.
+        if (!c.layer) c.layer = vs::buildCardLayer(g_store, c.notif, 0);
         c.id = hudTextCard(c.sender.c_str(), c.text.c_str(), kStockPicture, 10.0f, c.layer);
         if (c.id > 0 && g_cfg.openPhone) {
             // Like one of the game's own texts: the phone comes up in the
@@ -862,7 +929,7 @@ void placeCards() {
 void scriptMain() {
     vs::nameThisThread("the phone app");
     vs::setStage("starting: reading the settings and adding the tile");
-    vlog("GTAndroid Link 1.2.9 starting");
+    vlog("GTAndroid Link " GTAL_VERSION " starting");
     loadConfig();  // adds the tile with the configured icon
 
     vs::setStage("starting: the phone events and the ViceMenu page");
@@ -928,6 +995,7 @@ void scriptMain() {
     uint64_t recorded = 0;
     uint64_t shownVersion = 0;
     uint64_t observedStoreVersion = g_store.version();
+    uint64_t cardVersion = observedStoreVersion;
     int recordedCaret = -1;
     int shown = 0;
 
@@ -955,6 +1023,21 @@ void scriptMain() {
 
         vs::setStage("placing the game's own text-message cards");
         placeCards();
+        if (g_refreshPending) {
+            if (g_polls.load() > g_refreshAfterPolls) refreshDone();
+            else if (vs::nowMs() - g_refreshAskedMs > 12000) {
+                g_refreshPending = false;
+                g_ui.status = "Refresh timed out";
+                g_ui.statusUntil = vs::nowSec() + 4;
+                g_ui.touch();
+            }
+        }
+        // The phone is open on a card and more arrived: its page shows them.
+        if (g_cardOnPhone && observedStoreVersion != cardVersion) {
+            cardVersion = observedStoreVersion;
+            for (auto& c : g_cards)
+                if (c.id == g_cardOnPhone && c.layer) vs::buildCardLayer(g_store, c.notif, c.layer);
+        }
 
         vs::setStage("updating the tile's red dot");
         const size_t unread = g_store.unread();
@@ -1022,15 +1105,28 @@ void scriptMain() {
                 g_cardOnPhone = 0;
             }
         }
+        // The app takes the input while it is up, and for as long as the button
+        // that closed it is still down (closeApp).
+        bool takeInput = focus && g_selected;
+        if (g_holdUntilRelease) {
+            VhPad held{};
+            const BOOL haveHeld = getPadState(&held);
+            const WORD down = haveHeld ? (WORD)(held.buttons & kPadHoldMask) : 0;
+            if (!down && !keyIsDown(VK_BACK) && !keyIsDown(VK_ESCAPE) && !keyIsDown(VK_SPACE))
+                g_holdUntilRelease = false;
+            else takeInput = true;
+        }
+        const bool wasActive = g_screenActive;
         g_screenActive = focus && g_selected;
+        if (g_screenActive && !wasActive) g_activeSinceMs = vs::nowMs();
         if (g_ui.settings && !g_screenActive) {
             // The phone went away while the sheet was open.
             closeSettings();
         }
-        if (g_screenActive && !g_owner)
+        if (takeInput && !g_owner)
             g_owner = inputOwnerPush(g_module, "GTAndroidLink",
                                      VH_BLOCK_KEYBOARD | VH_BLOCK_MOUSE | VH_BLOCK_PAD_NAV);
-        if (!g_screenActive && g_owner) {
+        if (!takeInput && g_owner) {
             inputOwnerPop(g_owner);
             g_owner = 0;
         }
@@ -1042,10 +1138,12 @@ void scriptMain() {
         const BOOL havePad = getPadState(&pad);
         g_padKind = havePad ? getPadKind() : 0;
         g_ui.padKind = g_padKind;
-        if (g_screenActive) {
+        if (takeInput) {
             holdGamePad(g_module, "GTAndroidLink", kPadHoldMask);
             if (havePad) {
-                const WORD pressed = (WORD)(pad.buttons & ~g_padPrev);
+                // The press that chose the tile is not a press inside the app.
+                const WORD pressed =
+                    (g_screenActive && !wasActive) ? 0 : (WORD)(pad.buttons & ~g_padPrev);
                 if (pressed) {
                     g_lastInputPad = true;
                     handlePad(pressed);
