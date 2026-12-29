@@ -406,7 +406,8 @@ void drawDetail(const Store& store, const UiState& ui) {
     constexpr int maxLines = 3;
     float y = bottom;
     int skipped = 0;
-    for (int i = (int)messages.size() - 1; i >= 0; --i) {
+    const int end = (std::max)(0, (int)messages.size() - ui.detailScroll);
+    for (int i = end - 1; i >= 0; --i) {
         const Notif& msg = messages[(size_t)i];
         const std::vector<std::string> lines = wrapToWidth(msg.body, bubbleW - 0.050f, 0.025f, 0, 400);
         const int shown = (std::min)((int)lines.size(), maxLines);
@@ -429,6 +430,8 @@ void drawDetail(const Store& store, const UiState& ui) {
     }
     if (skipped > 0)
         textIn(std::to_string(skipped) + " older message(s) above", 0.5f, top, 0.040f, 0.022f, kDim, 1, 2);
+    else if (ui.detailScroll > 0)
+        textIn("Newer messages below", 0.5f, bottom, 0.040f, 0.020f, kDim, 1, 2);
 }
 void drawEmpty(const Store& store) {
     const float cx = 0.5f;
@@ -494,8 +497,12 @@ std::vector<Notif> visibleItems(const Store& store, int tab) {
             return sameConversation(item, n);
         });
         if (found == out.end()) out.push_back(n);
-        else if (n.created > found->created || (n.created == found->created && n.id > found->id))
-            *found = n;
+        else {
+            const bool unread = found->unread || n.unread;
+            if (n.created > found->created || (n.created == found->created && n.id > found->id))
+                *found = n;
+            found->unread = unread;
+        }
     }
     std::stable_sort(out.begin(), out.end(), [](const Notif& a, const Notif& b) {
         return a.created != b.created ? a.created > b.created : a.id > b.id;
