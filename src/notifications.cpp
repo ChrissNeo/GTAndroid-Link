@@ -393,6 +393,7 @@ LinkStatus Store::status() const {
 
 void Store::setError(const std::string& error) {
     std::lock_guard<std::mutex> lock(m_);
+    if (error_ != error || dbOk_) ++version_;
     error_ = error;
     dbOk_ = false;
     const int64_t now = nowMs();
@@ -782,6 +783,7 @@ bool Store::poll() {
         first_ = false;
         ready_ = true;
         dbOk_ = true;
+        if (!error_.empty()) ++version_;
         error_.clear();
         if (!added.empty()) ++version_;
     }

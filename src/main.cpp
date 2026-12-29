@@ -927,6 +927,7 @@ void scriptMain() {
     int screenLayer = 0;
     uint64_t recorded = 0;
     uint64_t shownVersion = 0;
+    uint64_t observedStoreVersion = g_store.version();
     int recordedCaret = -1;
     int shown = 0;
 
@@ -941,6 +942,15 @@ void scriptMain() {
         if (version != lastVersion) {
             lastVersion = version;
             loadConfig();
+        }
+
+        // Store changes happen on the polling worker. Redraw even when the
+        // unread count stays the same, such as a refresh that replaces/removes
+        // an item without changing the badge count.
+        const uint64_t storeVersion = g_store.version();
+        if (storeVersion != observedStoreVersion) {
+            observedStoreVersion = storeVersion;
+            g_ui.touch();
         }
 
         vs::setStage("placing the game's own text-message cards");
