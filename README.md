@@ -333,8 +333,8 @@ plugin it was, the thread, and what it was doing. The mod cannot fix what it
 cannot name, so send that file with `GTAndroidLink.log` and `ViceHook.log`, and
 say what you were doing in game. If the crash note names no plugin thread and
 an offset of 0, the crash happened outside the plugin's own code, which is also
-worth knowing. To check the mod's part in it, take `GTAndroidLink.asi` out of the
-mods folder and play again.
+worth knowing. To check the mod's part in it, take `GTAndroidLink.asi` out of
+the mods folder and play again.
 
 **Every notification on the phone shows up, not just the social apps.** Set
 `[filter] source=0` (the default since 1.2.3). If your INI was written by an older
