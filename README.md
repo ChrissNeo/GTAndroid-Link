@@ -66,8 +66,9 @@ The [latest release](https://github.com/ChrissNeo/GTAndroid-Link/releases/latest
 carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi`, the
 circular tile picture `GTAndroidLink-tile.png` and `mod.json` at its root and nothing
 else. The same archive is also attached as the byte-identical `GTAL-<version>.zip`
-for the PortWatch catalogue. For this version:
-[GTAndroidLink-1.2.9.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.9/GTAndroidLink-1.2.9.zip).
+for the PortWatch catalogue. Open the latest release page and take
+`GTAndroidLink-<version>.zip`; the version in the name is the one the plugin's
+log line and file properties state, so a report can say which build it is about.
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
 `-vicehook.zip` (the plugin with `vicemod.json` and `asi/` for ViceHook's own
@@ -87,8 +88,8 @@ this one:
 - **Add the repository as a source**: in Palm, Settings > Mod sources, paste
   `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
   from this repository's releases, with Palm's checks first.
-- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.9.zip` anywhere
-  on Palm. The plugin's file states its version (`ProductVersion 1.2.9`), so the
+- **Install the ZIP from a local file**: drop `GTAndroidLink-<version>.zip` anywhere
+  on Palm. The plugin's file states its version (`ProductVersion`), so the
   tile shows it, and once its **Change source** points at this repository,
   updates are offered the same way.
 
@@ -126,7 +127,7 @@ from source with `./tools/make-dist.sh` and install the `-vicehook.zip` it
 writes:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.2.9-vicehook.zip
+install.bat -Mod C:\path\to\GTAndroidLink-<version>-vicehook.zip
 ```
 
 The release zip carries `mod.json`, from which Palm reads that the mod needs
@@ -395,7 +396,16 @@ any platform:
 
 Or with CMake and Visual Studio 2022 (x64) on Windows: `build.bat`. GitHub
 Actions builds every push to `main` and every pull request, and publishes a
-release when the version in `vicemod.json` is new.
+release when the version in the `VERSION` file at the root has no release yet.
+
+The version lives in that one file. The build puts it in the plugin (its log
+line, crash note and file properties), `tools/make-dist.sh` stamps it into
+`mod.json`, `vicemod.json`, `portwatch.json` and the plugin manifest, and the
+workflow names the release and its zips after it. To ship a fix, change the
+line in `VERSION` and add a `## <version>` section to `CHANGELOG.md` (that
+section becomes the release notes). A push to `main` without a new `VERSION`
+builds but publishes nothing, so a fix that should reach players needs the
+bump; `python3 tools/version.py check` reports it when the files disagree.
 
 ## Contributors
 
