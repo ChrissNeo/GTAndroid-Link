@@ -20,6 +20,7 @@ struct Notif {
     int64_t seen = 0;    // unix seconds, when this mod first saw it
     bool unread = false;
     bool replied = false;
+    int messages = 1;   // in the list: how many notifications this conversation holds
 };
 
 struct FilterCfg {
