@@ -67,7 +67,7 @@ carries one file, `GTAndroidLink-<version>.zip`, holding `GTAndroidLink.asi`, th
 circular tile picture `GTAndroidLink-tile.png` and `mod.json` at its root and nothing
 else. The same archive is also attached as the byte-identical `GTAL-<version>.zip`
 for the PortWatch catalogue. For this version:
-[GTAndroidLink-1.2.8.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.8/GTAndroidLink-1.2.8.zip).
+[GTAndroidLink-1.2.9.zip](https://github.com/ChrissNeo/GTAndroid-Link/releases/download/v1.2.9/GTAndroidLink-1.2.9.zip).
 
 `tools/make-dist.sh` also writes, for local use and not for the release:
 `-vicehook.zip` (the plugin with `vicemod.json` and `asi/` for ViceHook's own
@@ -110,7 +110,7 @@ from source with `./tools/make-dist.sh` and install the `-vicehook.zip` it
 writes:
 
 ```bat
-install.bat -Mod C:\path\to\GTAndroidLink-1.2.8-vicehook.zip
+install.bat -Mod C:\path\to\GTAndroidLink-1.2.9-vicehook.zip
 ```
 
 ### With Palm or another mod manager
@@ -123,8 +123,8 @@ this one:
 - **Add the repository as a source**: in Palm, Settings > Mod sources, paste
   `https://github.com/ChrissNeo/GTAndroid-Link`. Install and update then come
   from this repository's releases, with Palm's checks first.
-- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.8.zip` anywhere
-  on Palm. The plugin's file states its version (`ProductVersion 1.2.8`), so the
+- **Install the ZIP from a local file**: drop `GTAndroidLink-1.2.9.zip` anywhere
+  on Palm. The plugin's file states its version (`ProductVersion 1.2.9`), so the
   tile shows it, and once its **Change source** points at this repository,
   updates are offered the same way.
 
