@@ -1,3 +1,14 @@
+## 1.2.10 - the fixes 1.2.9's notes described, and a version in one place
+
+- **The release file now holds the conversation fixes.** The 1.2.9 zip was published before the grouping and phone-control changes were merged, so an install from Palm or PortWatch still had the 1.2.8 screen: one row per notification, no conversation view and no Select on the list. This release carries them. The plugin's log line and file properties say 1.2.10, so a report can name the build it is about.
+- **The list holds one row per conversation.** The newest notification from each sender in each app is the row, with the time of that message and, when more than one is waiting, a count of them. Select (Space, Enter or A) opens the conversation with all of that sender's messages, newest at the bottom, as a messaging app shows it; Select again opens the reply box.
+- **The game's own text card opens on the conversation too.** When a message arrives and the phone comes up on its card, the page shows the whole conversation rather than the one message, and messages that arrive while the phone is open on it are added.
+- **Closing the app no longer leaks the press to the game.** The input block stayed only while the app was up, so the Back press that closed it reached the home screen on the next frame and the game acted on an item there (the Reminders card). The block now lasts until the button or key that closed the app is released, and the press that opened the app is not acted on inside it.
+- **Space is Select everywhere**, as in the phone's own apps: in the list it opens a conversation, in a conversation the reply box, and in the settings sheet it changes the row. Enter does the same. Backspace and B step back one screen at a time (reply box, conversation, list, home).
+- **Refresh says what it found.** "Refresh now" in the settings and Y on the pad read the database at once and then report how many notifications were read and how many are unread, or why the link is not connected, instead of a message that faded with no result. The unread count and the red dot follow a refresh at once.
+- **The screen is drawn like a phone app, not a mock.** A plain dark ground, a header bar, white tabs, conversation rows with a round picture, the sender, the time and the newest message; read rows are darker and greyer. The pink and plum gradients are gone.
+- **The version is in one file.** `VERSION` at the root is read by the build (the plugin's log line, crash note and file properties), by the packaging (the four manifests and the release names) and by the GitHub workflow (the release tag). To ship, change that one line and add a section here.
+
 ## 1.2.9 - phone navigation, focus tracking and app layout
 
 - Backspace now performs the app-level Back action in the list, detail and settings screens. In the reply composer it remains the text-delete key; Escape still cancels the composer.
