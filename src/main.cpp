@@ -266,7 +266,10 @@ void markSelectedRead() {
     if (items.empty()) return;
     if (g_ui.selected >= (int)items.size()) g_ui.selected = (int)items.size() - 1;
     if (g_ui.selected < 0) g_ui.selected = 0;
-    const bool changed = g_store.markRead(items[(size_t)g_ui.selected].id);
+    bool changed = false;
+    const auto messages = vs::conversationItems(g_store, items[(size_t)g_ui.selected]);
+    for (const auto& message : messages)
+        changed = g_store.markRead(message.id) || changed;
     if (changed) refreshBadge();
     g_ui.status = changed ? "Marked as read" : "Already read";
     g_ui.statusUntil = vs::nowSec() + 3;
@@ -413,7 +416,7 @@ void handleSettingsKey(int key) {
         g_ui.touch();
         return;
     }
-    if (key == VK_RETURN) activateSetting(g_ui.setRow);
+    if (key == VK_SPACE || key == VK_RETURN) activateSetting(g_ui.setRow);
 }
 
 void handlePad(WORD pressed) {
@@ -482,6 +485,8 @@ void handlePad(WORD pressed) {
     if (pressed & kPadA) openComposer();
     if (pressed & kPadB) {
         g_selected = false;
+        g_screenActive = false;
+        if (g_owner) { inputOwnerPop(g_owner); g_owner = 0; }
         g_ui.touch();
     }
     if (pressed & kPadX) markSelectedRead();
@@ -547,6 +552,8 @@ void handleKey(int key) {
             return;
         }
         g_selected = false;
+        g_screenActive = false;
+        if (g_owner) { inputOwnerPop(g_owner); g_owner = 0; }
         g_ui.touch();
         return;
     }
@@ -562,17 +569,16 @@ void handleKey(int key) {
     }
     if (g_ui.detail && (key == VK_UP || key == VK_DOWN || key == VK_PRIOR || key == VK_NEXT)) {
         const std::vector<vs::Notif> shown = vs::visibleItems(g_store, g_ui.tab);
-        int total = 0;
         if (!shown.empty()) {
             const int at = (std::min)(g_ui.selected, (int)shown.size() - 1);
-            total = vs::detailLineCount(shown[(size_t)at]);
+            const auto messages = vs::conversationItems(g_store, shown[(size_t)at]);
+            const int step = (key == VK_PRIOR) ? 5 : (key == VK_NEXT) ? -5 : (key == VK_UP ? 1 : -1);
+            g_ui.detailScroll += step;
+            if (g_ui.detailScroll < 0) g_ui.detailScroll = 0;
+            if (g_ui.detailScroll >= (int)messages.size())
+                g_ui.detailScroll = (std::max)(0, (int)messages.size() - 1);
+            g_ui.touch();
         }
-        const int step = (key == VK_PRIOR) ? -8 : (key == VK_NEXT) ? 8 : (key == VK_UP ? -1 : 1);
-        g_ui.detailScroll += step;
-        if (g_ui.detailScroll < 0) g_ui.detailScroll = 0;
-        const int most = (std::max)(0, total - 10);
-        if (g_ui.detailScroll > most) g_ui.detailScroll = most;
-        g_ui.touch();
         return;
     }
     if (key == VK_UP || key == VK_DOWN || key == VK_HOME || key == VK_END) {
@@ -601,14 +607,14 @@ void handleKey(int key) {
         g_ui.touch();
         return;
     }
-    if (key == VK_RETURN) {
-        if (!g_ui.detail && !g_ui.settings && !g_ui.composer) {
-            // Open the notification as a thread, so a long message can be read.
-            g_ui.detail = true;
-            g_ui.detailScroll = 0;
-            g_ui.touch();
-            return;
-        }
+    if (key == VK_SPACE && !g_ui.detail && !g_ui.settings && !g_ui.composer) {
+        // Space is the phone's native Select key.
+        g_ui.detail = true;
+        g_ui.detailScroll = 0;
+        g_ui.touch();
+        return;
+    }
+    if (key == VK_RETURN && g_ui.detail) {
         openComposer();
     }
 }
@@ -921,6 +927,7 @@ void scriptMain() {
     int screenLayer = 0;
     uint64_t recorded = 0;
     uint64_t shownVersion = 0;
+    uint64_t observedStoreVersion = g_store.version();
     int recordedCaret = -1;
     int shown = 0;
 
@@ -935,6 +942,15 @@ void scriptMain() {
         if (version != lastVersion) {
             lastVersion = version;
             loadConfig();
+        }
+
+        // Store changes happen on the polling worker. Redraw even when the
+        // unread count stays the same, such as a refresh that replaces/removes
+        // an item without changing the badge count.
+        const uint64_t storeVersion = g_store.version();
+        if (storeVersion != observedStoreVersion) {
+            observedStoreVersion = storeVersion;
+            g_ui.touch();
         }
 
         vs::setStage("placing the game's own text-message cards");

@@ -393,6 +393,7 @@ LinkStatus Store::status() const {
 
 void Store::setError(const std::string& error) {
     std::lock_guard<std::mutex> lock(m_);
+    if (error_ != error || dbOk_) ++version_;
     error_ = error;
     dbOk_ = false;
     const int64_t now = nowMs();
@@ -538,7 +539,8 @@ bool Store::poll() {
     int rawLogged = 0;
 
     std::vector<Notif> found;
-    while (g_sql.step(st) == kSqliteRow) {
+    int stepRc = kSqliteOk;
+    while ((stepRc = g_sql.step(st)) == kSqliteRow) {
         const int64_t rowid = schema.rowid >= 0 ? g_sql.column_int64(st, schema.rowid) : 0;
         int64_t id = rowid;
         if (schema.id >= 0) {
@@ -646,6 +648,13 @@ bool Store::poll() {
         found.push_back(n);
     }
     g_sql.finalize(st);
+    if (stepRc != kSqliteDone) {
+        const std::string why = g_sql.errmsg ? g_sql.errmsg(db) : std::string();
+        g_sql.close_v2(db);
+        setError("notification query stopped before completion" +
+                 (why.empty() ? std::string() : ": " + why));
+        return false;
+    }
 
     // Phone Link's own handler in the database proves the phone is linked, even
     // before the first notification arrives.
@@ -672,6 +681,9 @@ bool Store::poll() {
     if (dump) g_dumped = true;
 
     const bool phoneLinkProcess = phoneLinkRunning();
+    vlog("database poll: " + std::to_string(found.size()) +
+         " eligible notifications read; Phone Link process " +
+         (phoneLinkProcess ? "running" : "not running"));
 
     // Merge into the store.
     setStage("merging the database rows into the list");
@@ -771,6 +783,7 @@ bool Store::poll() {
         first_ = false;
         ready_ = true;
         dbOk_ = true;
+        if (!error_.empty()) ++version_;
         error_.clear();
         if (!added.empty()) ++version_;
     }
