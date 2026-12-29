@@ -2,11 +2,12 @@
   <img src="assets/GTAndroidLink-art.png" width="640" alt="GTAndroid Link: Android phone and link symbol against a neon city sunset" />
 </p>
 <p align="center">
- <sub><b>Work in progress:</b> the 1.2.x line is still being tested. If the game
+ <sub><b>Work in progress:</b> the 1.2.x line is still being tested. Just in case the game
  crashes with the mod installed, send <code>GTAndroidLink-crash.txt</code>,
  <code>GTAndroidLink.log</code> and <code>ViceHook.log</code>.</sub>
 </p>
-# GTAndroid Link
+
+## GTAndroid Link
 
 Your Android phone's notifications on the in-game phone in GTA 6 (GTA VI), shown
 the way the game shows a text message.
