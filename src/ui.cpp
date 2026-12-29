@@ -404,8 +404,8 @@ void drawDetail(const Store& store, const UiState& ui) {
     drawRect(kMargin, 0.208f, kRight - kMargin, 0.002f, kHairline);
 
     // The message: light bubble, dark text, wrapped to the bubble's width.
-    constexpr float bubbleW = kRight - bubbleX - 0.010f;
     constexpr float bubbleX = kMargin + 0.006f;
+    constexpr float bubbleW = kRight - bubbleX - 0.010f;
     constexpr int visible = 10;
     const std::vector<std::string> lines = wrapToWidth(n.body, bubbleW - 0.044f, 0.028f, 0, 400);
     const int shownLines = (std::min)((int)lines.size(), visible);
