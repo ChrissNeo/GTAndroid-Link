@@ -122,7 +122,7 @@ LONG CALLBACK crashNote(EXCEPTION_POINTERS* ep) {
     file += L"GTAndroidLink-crash.txt";
     char buf[640];
     const int n = snprintf(buf, sizeof(buf),
-        "GTAndroid Link 1.2.8 - the game crashed while it was running.\r\n"
+        "GTAndroid Link 1.2.9 - the game crashed while it was running.\r\n"
         "Exception 0x%08lX at address %p.\r\n"
         "It happened %s GTAndroidLink.asi at offset 0x%llX.\r\n"
         "Thread %lu was: %s.\r\n"
@@ -185,11 +185,12 @@ void tryCustomTileIcon() {
 
 uint64_t iconSetting() {
     char buf[32];
-    configGetString("general", "icon", "default", buf, (int)sizeof(buf));
+    configGetString("general", "icon", "custom", buf, (int)sizeof(buf));
     const std::string s = vs::toLower(buf);
     if (s == "messages") return kIconMessages;
     if (s == "camera") return kIconCamera;
-    if (s == "custom") {
+    if (s == "default" || s == "custom") {
+        if (s == "default") configSet("general", "icon", "custom");
         tryCustomTileIcon();
         return kIconDefault;  // the placeholder, which now holds the picture
     }
@@ -383,7 +384,7 @@ void activateSetting(int row) {
 // ---- input ----------------------------------------------------------------
 
 void handleSettingsKey(int key) {
-    if (key == VK_ESCAPE || key == 'S' || key == 's') {
+    if (key == VK_BACK || key == VK_ESCAPE || key == 'S' || key == 's') {
         closeSettings();
         return;
     }
@@ -539,7 +540,7 @@ void handleKey(int key) {
         return;
     }
 
-    if (key == VK_ESCAPE) {
+    if (key == VK_BACK || key == VK_ESCAPE) {
         if (g_ui.detail) {
             g_ui.detail = false;  // back to the list
             g_ui.touch();
@@ -569,7 +570,7 @@ void handleKey(int key) {
         const int step = (key == VK_PRIOR) ? -8 : (key == VK_NEXT) ? 8 : (key == VK_UP ? -1 : 1);
         g_ui.detailScroll += step;
         if (g_ui.detailScroll < 0) g_ui.detailScroll = 0;
-        const int most = (std::max)(0, total - 11);
+        const int most = (std::max)(0, total - 10);
         if (g_ui.detailScroll > most) g_ui.detailScroll = most;
         g_ui.touch();
         return;
@@ -658,16 +659,8 @@ void onPhoneCard(const char*, const char* json, void*) {
     // returning from the card lands on the notification list.
     closeComposer();
     closeSettings();
-    for (const Card& card : g_cards) {
-        if (card.id == g_cardOnPhone && card.notif.id != 0) {
-            if (g_store.markRead(card.notif.id)) {
-                refreshBadge();
-                g_ui.status = "Marked as read";
-                g_ui.statusUntil = vs::nowSec() + 3;
-            }
-            break;
-        }
-    }
+    // Displaying an incoming card is not an explicit read action. M / X in the app
+    // controls the unread state instead of silently consuming it here.
     g_ui.touch();
     vlog("the phone is open on card " + std::to_string(g_cardOnPhone));
 }
@@ -991,7 +984,13 @@ void scriptMain() {
             vlog("status: " + st.detail);
         }
 
-        const bool focus = phoneFocusedApp() == appId() && phoneScreenOpen();
+        const uint32_t focusedApp = phoneFocusedApp();
+        static uint32_t previousFocusedApp = 0;
+        if (focusedApp != previousFocusedApp) {
+            previousFocusedApp = focusedApp;
+            if (focusedApp != appId()) g_selected = false;
+        }
+        const bool focus = focusedApp == appId() && phoneScreenOpen();
         vs::setStage("asking the phone what it is showing");
         if (!focus) {
             g_selected = false;
@@ -1119,7 +1118,7 @@ void scriptMain() {
                         handleKey(VK_RETURN);   // click: confirm
                     }
                 }
-                if (pressed & 2) handleKey(VK_ESCAPE);  // right click: back
+                if (pressed & 2) handleKey(VK_BACK);  // right click: back
             }
         }
 

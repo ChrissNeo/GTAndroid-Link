@@ -30,7 +30,7 @@ trap 'rm -rf "$stage"' EXIT
 # nothing before. One asset also means Palm has nothing to choose between, so
 # it cannot pick the wrong one.
 cp GTAndroidLink.asi "$stage/"
-cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/GTAndroidLink-tile.png"
+cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png "$stage/GTAndroidLink-tile.png"
 cp mod.json "$stage/"
 (cd "$stage" && zip -q -X "$OLDPWD/dist/$name.zip" GTAndroidLink.asi GTAndroidLink-tile.png mod.json)
 # PortWatch names this exact compatibility alias. Its contents are identical to
@@ -53,7 +53,7 @@ rm -rf "$stage"
 mkdir -p "$stage/assets"
 cp GTAndroidLink.asi README.md LICENSE THIRD_PARTY.md "$stage/"
 cp GTAndroidLink/GTAndroidLink.manifest.ini GTAndroidLink/GTAndroidLink.ini GTAndroidLink/install.bat "$stage/"
-cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/GTAndroidLink-tile.png"
+cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png "$stage/GTAndroidLink-tile.png"
 cp assets/GTAndroidLink-icon.png "$stage/assets/"
 (cd "$stage" && zip -q -r "$OLDPWD/dist/$name-manual.zip" .)
 
@@ -61,7 +61,7 @@ cp assets/GTAndroidLink-icon.png "$stage/assets/"
 rm -rf "$stage"
 mkdir -p "$stage/data/ttdb/ui/ttdb_ui.ttpf"
 cp phone-icon/vicerpf-mod.json "$stage/"
-cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png "$stage/data/ttdb/ui/ttdb_ui.ttpf/"
+cp phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png "$stage/data/ttdb/ui/ttdb_ui.ttpf/"
 (cd "$stage" && zip -q -r "$OLDPWD/dist/$name-phone-icon.zip" .)
 
 # Source package, including the original project art and optional texture mod.
@@ -102,11 +102,11 @@ with zipfile.ZipFile(manager) as archive:
         raise SystemExit(f"Release package is not the plugin with its tile picture and mod.json: {entries}")
     if archive.read("GTAndroidLink.asi") != Path("GTAndroidLink.asi").read_bytes():
         raise SystemExit("Release package does not hold the plugin that was just built")
-    if archive.read("GTAndroidLink-tile.png") != Path("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png").read_bytes():
+    if archive.read("GTAndroidLink-tile.png") != Path("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png").read_bytes():
         raise SystemExit("Release package does not hold the tile picture that was just rendered")
     # The tile must be a true circle with transparency beyond its edge.
     from PIL import Image
-    tile = Image.open("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png").convert("RGBA")
+    tile = Image.open("phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png").convert("RGBA")
     alpha = tile.getchannel("A")
     if tile.size != (128, 128) or alpha.getpixel((0, 0)) != 0 or alpha.getpixel((64, 64)) != 255:
         raise SystemExit("In-game tile is not a 128px transparent circle")
@@ -165,7 +165,7 @@ with zipfile.ZipFile(phone_icon) as archive:
     entries = {p.removeprefix("./") for p in archive.namelist()}
     required = {
         "vicerpf-mod.json",
-        "data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png",
+        "data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png",
     }
     missing = required - entries
     if missing:

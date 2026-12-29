@@ -174,7 +174,7 @@ it shows in the Windows notification centre. The mod reads the same list.
 | Enter | Open the notification as a thread; Enter again opens the reply box |
 | M | Mark the selected notification read |
 | S | Open the settings sheet |
-| Esc | Back: close the sheet, the thread or the reply box, then leave the app |
+| Backspace | Back: close the sheet or thread, then leave the app. In the reply composer it deletes text. |
 
 ### Mouse (as the game's own apps take it)
 
@@ -208,7 +208,7 @@ rows of letters and a row with **space**, **backspace**, **send** and **close**.
 When a notification arrives the game's own text-message card comes up, the same
 card an SMS shows with the game's stock contact picture, and the phone opens in
 the player's hand on a page with the whole message (`open_phone=1`). Opening the
-card marks that notification read in GTAndroid Link. If the game refuses the card
+card does not silently mark the notification read; use M / X to mark it read. If the game refuses the card
 while its HUD is busy, the message is shown as a corner notice instead, and
 `GTAndroidLink.log` says which happened.
 
@@ -302,35 +302,28 @@ By default the tile uses the game's grey placeholder, which every build has;
 can come out blank on some builds. The plugin draws the tile's name label itself,
 in the game's UI font and style, so it reads like the labels of the game's apps.
 
-To put the circular Neon City picture on the tile, set `[general] icon=custom`.
-When the plugin starts, and when the setting changes, it asks ViceHook to copy
-`GTAndroidLink-tile.png` — the picture that sits beside the plugin, which the
-release zip and the manual package carry and a Palm install puts there — into
-the phone's stock placeholder icon (`textureReplace`), and the tile shows it
-from then on. No game file is changed. If the picture is missing beside the
-plugin, the tile keeps the placeholder and the log says so.
+To use the circular Neon City picture, leave `[general] icon=custom`.
+The release zip puts `GTAndroidLink-tile.png` beside the plugin. ViceHook tries
+a runtime swap into the stock placeholder, but that route is not reliable under
+larp/VODKA: the game's texture handles do not behave like an ordinary loaded
+texture.
 
-The swap is experimental in two ways: the placeholder picture is shared by
-every plugin tile, so other plugin tiles on the same build (if there are any)
-show the picture too; and a build whose placeholder is not the picture's
-128-by-128 size may refuse the swap, in which case the logs say so and the
-tile keeps the placeholder.
-
-Before 1.2.3 the picture went on the tile another way: the optional
-`-phone-icon.zip`, installed with
-[vicerpf](https://projects.ethanaldrich.net/vicerpf), added a new phone texture
-that the plugin then looked up by name:
+For the reliable in-game tile picture, install the separate
+`GTAndroidLink-<version>-phone-icon.zip` with vicerpf. It replaces the real
+`app_icon_default.png` texture in `data/ttdb/ui/ttdb_ui.ttpf`. The game only
+knows its existing texture names; it cannot add a new
+`app_icon_gtandroidlink` texture. The default placeholder is shared by
+plugin-added apps that use it, so this replacement can change those tiles too.
+It does not replace native GTA app icons.
 
 ```bat
 vicerpf mod install "D:\Games\GTA6" GTAndroidLink-<version>-phone-icon.zip --mods "C:\path\to\your\mods"
 ```
 
-Since 1.2.3 the plugin loads the picture itself, so `icon=custom` works from
-the release zip alone and vicerpf is not needed for it. The package is still
-built for installs that stay on an older version. The ViceHook installer
-package does not carry the picture; installing that way, take
-`GTAndroidLink-tile.png` from the release zip and put it beside the installed
-plugin.
+**Palm installs the ASI package, not the Vicerpf game-data package.** The
+PortWatch listing currently declares only `GTAndroidLink.asi`; install the
+phone-icon ZIP separately with vicerpf. Palm's manager artwork and the
+in-game tile texture are separate assets and install paths.
 
 ## Troubleshooting
 

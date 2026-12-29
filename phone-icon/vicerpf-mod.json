@@ -1,10 +1,10 @@
 {
   "name": "gtandroidlink-phone-icon",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "author": "ChrissNeo",
-  "description": "Adds a circular GTAndroid Link icon texture for its custom GTA VI phone tile.",
+  "description": "Replaces the GTA VI default phone-app tile texture with the circular GTAndroid Link artwork.",
   "build": "1.0.2.1",
   "files": [
-    "data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.svg"
+    "data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png"
   ]
 }

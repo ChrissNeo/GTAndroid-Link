@@ -1,3 +1,13 @@
+## 1.2.9 - phone navigation, focus tracking and app layout
+
+- Backspace now performs the app-level Back action in the list, detail and settings screens. In the reply composer it remains the text-delete key; Escape still cancels the composer.
+- Phone focus is checked against the game's current focused app every frame, so the GTAndroid Link name label is cleared when focus moves to another tile instead of relying only on optional event JSON.
+- Showing a newly arrived text-message card no longer silently marks the notification read. M / X now has an unread item to act on.
+- Tightened the app's safe area, widened and clipped the expanded message bubble, reduced its line pitch, and moved the footer hint up from the phone's clipped bottom edge.
+- Corrected the optional Vicerpf phone-icon package to replace the real `app_icon_default.png` texture. The old package named a new texture the game cannot add. This replacement is shared by plugin tiles that use the default icon; it remains a separate Vicerpf install, not part of Palm's ASI-only package.
+- Existing INI files set to `icon=default` are migrated to `custom`; the custom tile is now the default setting.
+- Bumped the plugin and package metadata to 1.2.9.
+
 ## 1.2.8 - circular Neon City artwork and PortWatch asset consistency
 
 - Replaced the generic Android-and-bell SVG with the supplied Neon City artwork. The repository/manager SVG and the phone-app SVG now use a true circular crop, matching GTA VI's native phone app icons.

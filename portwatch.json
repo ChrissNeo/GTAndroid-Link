@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "chrissneo.gtandroidlink",
   "name": "GTAndroid Link",
-  "version": "1.2.8",
+  "version": "1.2.9",
   "author": "ChrissNeo",
   "description": "Your Android phone's notifications inside GTA 6 (GTA VI): the in-game phone gets a GTAndroid Link app for Windows Phone Link messages, with read and dismiss that follow the phone, the game's own text-message card, and a best-effort reply.",
   "game": "gtavi",

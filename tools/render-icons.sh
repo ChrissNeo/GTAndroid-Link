@@ -33,7 +33,7 @@ def circular(image, size):
     return out
 
 circular(square, 512).save(root / "assets/GTAndroidLink-icon.png", optimize=True, compress_level=9)
-tile_path = root / "phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_gtandroidlink.png"
+tile_path = root / "phone-icon/data/ttdb/ui/ttdb_ui.ttpf/app_icon_default.png"
 tile_path.parent.mkdir(parents=True, exist_ok=True)
 circular(square, 128).save(tile_path, optimize=True, compress_level=9)
 
@@ -53,7 +53,7 @@ def make_svg(dimension):
     return template.replace("DIM", str(dimension)).replace("IMAGE", encoded)
 
 (root / "assets/GTAndroidLink-icon.svg").write_text(make_svg(512), encoding="utf-8")
-(root / "phone-icon/app_icon_gtandroidlink.svg").write_text(make_svg(128), encoding="utf-8")
+(root / "phone-icon/app_icon_default.svg").write_text(make_svg(128), encoding="utf-8")
 
 check = Image.open(tile_path).convert("RGBA")
 alpha = check.getchannel("A")

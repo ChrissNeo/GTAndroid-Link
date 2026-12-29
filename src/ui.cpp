@@ -48,7 +48,7 @@ constexpr uint32_t kCardRead = 0x21132FFF;
 // 512 x 1024 size on screen, so a 0.02 text ends up a few pixels tall and
 // cannot be read. Message text is 0.027, senders 0.040, the title 0.048.
 constexpr float kMargin = 0.062f;
-constexpr float kRight = 0.930f;  // the phone crops the outermost strip of the layer
+constexpr float kRight = 0.910f;  // the phone crops the outermost strip of the layer
 constexpr float kListTop = 0.218f;
 constexpr float kRowPitch = 0.152f;
 constexpr float kRowH = 0.146f;
@@ -340,7 +340,7 @@ void drawRow(const Notif& n, float y, bool selected) {
     textIn(initial, avatarX + avatar / 2.0f, avatarY, avatar, 0.028f, 0x12081AFF, 1, 2);
 
     constexpr float left = 0.146f;
-    constexpr float right = 0.930f;
+    constexpr float right = kRight;
 
     // Top line: the app on the left, the time on the right, and for a read
     // notification a small green "Read" between them. Each has a room of its
@@ -404,19 +404,21 @@ void drawDetail(const Store& store, const UiState& ui) {
     drawRect(kMargin, 0.208f, kRight - kMargin, 0.002f, kHairline);
 
     // The message: light bubble, dark text, wrapped to the bubble's width.
-    constexpr float bubbleW = 0.660f;
+    constexpr float bubbleW = kRight - bubbleX - 0.010f;
     constexpr float bubbleX = kMargin + 0.006f;
-    constexpr int visible = 11;
-    const std::vector<std::string> lines = wrapToWidth(n.body, bubbleW - 0.048f, 0.032f, 0, 400);
+    constexpr int visible = 10;
+    const std::vector<std::string> lines = wrapToWidth(n.body, bubbleW - 0.044f, 0.028f, 0, 400);
     const int shownLines = (std::min)((int)lines.size(), visible);
-    const float bubbleH = (float)shownLines * 0.040f + 0.040f;
+    const float bubbleH = (float)shownLines * 0.036f + 0.036f;
     const float bubbleY = 0.240f;
     box(bubbleX, bubbleY, bubbleW, bubbleH, 0xEFEAF6FF, 0.020f);
-    float ty = bubbleY + 0.020f;
+    clipBegin(bubbleX + 0.012f, bubbleY + 0.010f, bubbleW - 0.024f, bubbleH - 0.020f);
+    float ty = bubbleY + 0.018f;
     for (int i = ui.detailScroll; i < (int)lines.size() && i < ui.detailScroll + visible; ++i) {
-        text(lines[i], bubbleX + 0.024f, ty, 0.032f, 0x1A1026FF);
-        ty += 0.040f;
+        text(lines[i], bubbleX + 0.022f, ty, 0.028f, 0x1A1026FF);
+        ty += 0.036f;
     }
+    clipEnd();
 
     float after = bubbleY + bubbleH + 0.018f;
     if (n.replied) {
@@ -456,7 +458,7 @@ void drawEmpty(const Store& store) {
 int tabRowsVisible() { return kRows; }
 
 int detailLineCount(const Notif& n) {
-    return (int)wrapToWidth(n.body, 0.660f - 0.048f, 0.032f, 0, 400).size();
+    return (int)wrapToWidth(n.body, 0.798f, 0.028f, 0, 400).size();
 }
 
 const wchar_t* tabName(int tab) {
@@ -619,10 +621,10 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     // The scroll bar, when there is more than a screen of rows.
     if (!ui.detail && count > kRows) {
         const float trackH = kListBottom - kListTop;
-        box(0.968f, kListTop, 0.005f, trackH, 0xFFFFFF0C, 0.0025f);
+        box(0.944f, kListTop, 0.005f, trackH, 0xFFFFFF0C, 0.0025f);
         const float knobH = trackH * (float)kRows / (float)count;
         const float knobY = kListTop + (float)ui.scroll / (float)(count - kRows) * (trackH - knobH);
-        box(0.968f, knobY, 0.005f, knobH, 0xFFFFFF38, 0.0025f);
+        box(0.944f, knobY, 0.005f, knobH, 0xFFFFFF38, 0.0025f);
     }
     }
 
@@ -690,11 +692,11 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
         for (int i = 0; i < kRowN; ++i) {
             const bool sel = i == ui.setRow;
             const float y = kSettingsTop + (float)i * kSettingsStep;
-            box(0.036f, y, 0.928f, kSettingsHeight, sel ? kAccent : 0x1A1226F7, 0.020f);
-            outline(0.036f, y, 0.928f, kSettingsHeight, sel ? 0xFF6EAEFF : kHairline, 0.020f,
+            box(0.036f, y, 0.908f, kSettingsHeight, sel ? kAccent : 0x1A1226F7, 0.020f);
+            outline(0.036f, y, 0.908f, kSettingsHeight, sel ? 0xFF6EAEFF : kHairline, 0.020f,
                     0.002f);
             const std::string value = rows[i].value ? rows[i].value : "";
-            constexpr float valueRight = 0.964f - 0.020f;
+            constexpr float valueRight = 0.944f - 0.020f;
             constexpr float labelX = kMargin + 0.016f;
             const float labelRoom =
                 (std::max)(0.060f, valueRight - 0.150f - labelX);  // leave the value room
@@ -728,12 +730,12 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase) {
     }
 
     // One line of hints: what the buttons do here.
-    const float hintY = 0.958f;
-    const char* hintText = "Up/Down select   Enter reply   M read   S settings   Esc back";
-    if (ui.settings) hintText = "Enter change   Esc close";
+    const float hintY = 0.918f;
+    const char* hintText = "Up/Down select   Enter reply   M read   S settings   Backspace back";
+    if (ui.settings) hintText = "Enter change   Backspace close";
     else if (ui.detail) hintText = "Up/Down scroll   Enter reply   Esc back";
     else if (ui.composer && ui.padKb) hintText = "D-pad move   A type   B back   Y space   X send";
-    else if (ui.composer) hintText = "Enter send   Esc cancel   Ctrl+V paste";
+    else if (ui.composer) hintText = "Enter send   Esc cancel   Backspace delete   Ctrl+V paste";
     else if (ui.padKind != 0)
         hintText = ui.padKind == VH_PAD_PLAYSTATION
                        ? "Cross reply   Circle back   Square read   Triangle settings"
