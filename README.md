@@ -29,8 +29,9 @@ describes how the current version works.
 
 - A **GTAndroid Link** tile on the phone's home screen, after the game's own apps.
 - Tabs for **All**, **WhatsApp**, **Instagram** and **Other**.
-- The phone app, the sender, two lines of the message and the time for each
-  notification, newest first. Enter opens one as a thread with the whole message.
+- The inbox shows one latest notification per app and sender, newest first.
+  Space opens the conversation, with messages in chronological order and the
+  newest at the bottom.
 - The game's own **text-message card** when a notification arrives, with the
   phone coming up on the message, as the game does for an SMS.
 - A red dot on the tile while there are unread notifications.
@@ -171,10 +172,10 @@ it shows in the Windows notification centre. The mod reads the same list.
 | Up / Down | Select a notification; in a thread, scroll |
 | Left / Right or Tab | Change tab |
 | PageUp / PageDown | Scroll the list |
-| Enter | Open the notification as a thread; Enter again opens the reply box |
+| Space | Select / open the conversation |
 | M | Mark the selected notification read |
 | S | Open the settings sheet |
-| Backspace | Back: close the sheet or thread, then leave the app. In the reply composer it deletes text. |
+| Backspace | Back: close the sheet or conversation, then leave the app. In the reply composer it deletes text. |
 
 ### Mouse (as the game's own apps take it)
 

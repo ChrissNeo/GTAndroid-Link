@@ -55,6 +55,7 @@ int buildScreenLayer(const Store& store, UiState& ui, int caretPhase);
 int buildCardLayer(const Notif& n);
 
 std::vector<Notif> visibleItems(const Store& store, int tab);
+std::vector<Notif> conversationItems(const Store& store, const Notif& selected);
 const wchar_t* tabName(int tab);
 int tabRowsVisible();
 

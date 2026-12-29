@@ -413,7 +413,7 @@ void handleSettingsKey(int key) {
         g_ui.touch();
         return;
     }
-    if (key == VK_RETURN) activateSetting(g_ui.setRow);
+    if (key == VK_SPACE || key == VK_RETURN) activateSetting(g_ui.setRow);
 }
 
 void handlePad(WORD pressed) {
@@ -482,6 +482,8 @@ void handlePad(WORD pressed) {
     if (pressed & kPadA) openComposer();
     if (pressed & kPadB) {
         g_selected = false;
+        g_screenActive = false;
+        if (g_owner) { inputOwnerPop(g_owner); g_owner = 0; }
         g_ui.touch();
     }
     if (pressed & kPadX) markSelectedRead();
@@ -547,6 +549,8 @@ void handleKey(int key) {
             return;
         }
         g_selected = false;
+        g_screenActive = false;
+        if (g_owner) { inputOwnerPop(g_owner); g_owner = 0; }
         g_ui.touch();
         return;
     }
@@ -601,15 +605,11 @@ void handleKey(int key) {
         g_ui.touch();
         return;
     }
-    if (key == VK_RETURN) {
-        if (!g_ui.detail && !g_ui.settings && !g_ui.composer) {
-            // Open the notification as a thread, so a long message can be read.
-            g_ui.detail = true;
-            g_ui.detailScroll = 0;
-            g_ui.touch();
-            return;
-        }
-        openComposer();
+    if (key == VK_SPACE && !g_ui.detail && !g_ui.settings && !g_ui.composer) {
+        // Space is the phone's native Select key.
+        g_ui.detail = true;
+        g_ui.detailScroll = 0;
+        g_ui.touch();
     }
 }
 

@@ -381,60 +381,55 @@ void drawRow(const Notif& n, float y, bool selected) {
 // way a phone app shows it, and the reply when there is one. A long message
 // scrolls here instead of being cut off in the list.
 void drawDetail(const Store& store, const UiState& ui) {
-    const std::vector<Notif> items = visibleItems(store, ui.tab);
-    if (items.empty()) return;
-    int at = ui.selected;
-    if (at < 0) at = 0;
-    if (at >= (int)items.size()) at = (int)items.size() - 1;
-    const Notif& n = items[(size_t)at];
-    const uint32_t accent = appColor(n.app);
-
-    // The sender, with the same badge the list shows.
-    constexpr float avatar = 0.056f;
+    const std::vector<Notif> inbox = visibleItems(store, ui.tab);
+    if (inbox.empty()) return;
+    const int at = (std::max)(0, (std::min)(ui.selected, (int)inbox.size() - 1));
+    const Notif& selected = inbox[(size_t)at];
+    const std::vector<Notif> messages = conversationItems(store, selected);
+    if (messages.empty()) return;
+    const uint32_t accent = appColor(selected.app);
+    constexpr float avatar = 0.052f;
     box(kMargin, 0.130f, avatar, avatar, accent, avatar / 2.0f);
-    const std::string initial = firstGlyph(n.app);
-    textIn(initial, kMargin + avatar / 2.0f, 0.130f, avatar, 0.032f, 0x12081AFF, 1, 2);
-
+    textIn(firstGlyph(selected.title.empty() ? selected.app : selected.title),
+           kMargin + avatar / 2.0f, 0.130f, avatar, 0.030f, 0x12081AFF, 1, 2);
     const float nameX = kMargin + avatar + 0.016f;
-    const std::string name = n.title.empty() ? n.app : n.title;
-    text(truncateToWidth(name, kRight - nameX, 0.036f, 2), nameX, 0.130f, 0.036f, kText, 0, 2);
-    std::string under = n.app;
-    if (n.created > 0) under += "  " + relativeText(n.created);
-    text(truncateToWidth(under, kRight - nameX, 0.022f, 0), nameX, 0.174f, 0.022f, kDim, 0, 2);
+    const std::string name = selected.title.empty() ? selected.app : selected.title;
+    text(truncateToWidth(name, kRight - nameX, 0.034f, 2), nameX, 0.130f, 0.034f, kText, 0, 2);
+    text(truncateToWidth(selected.app, kRight - nameX, 0.022f, 0),
+         nameX, 0.170f, 0.022f, kDim, 0, 2);
     drawRect(kMargin, 0.208f, kRight - kMargin, 0.002f, kHairline);
 
-    // The message: light bubble, dark text, wrapped to the bubble's width.
-    constexpr float bubbleX = kMargin + 0.006f;
-    constexpr float bubbleW = kRight - bubbleX - 0.010f;
-    constexpr int visible = 10;
-    const std::vector<std::string> lines = wrapToWidth(n.body, bubbleW - 0.044f, 0.028f, 0, 400);
-    const int shownLines = (std::min)((int)lines.size(), visible);
-    const float bubbleH = (float)shownLines * 0.036f + 0.036f;
-    const float bubbleY = 0.240f;
-    box(bubbleX, bubbleY, bubbleW, bubbleH, 0xEFEAF6FF, 0.020f);
-    clipBegin(bubbleX + 0.012f, bubbleY + 0.010f, bubbleW - 0.024f, bubbleH - 0.020f);
-    float ty = bubbleY + 0.018f;
-    for (int i = ui.detailScroll; i < (int)lines.size() && i < ui.detailScroll + visible; ++i) {
-        text(lines[i], bubbleX + 0.022f, ty, 0.028f, 0x1A1026FF);
-        ty += 0.036f;
+    // Newest messages sit at the bottom, as in a normal SMS conversation.
+    constexpr float top = 0.232f;
+    constexpr float bottom = 0.900f;
+    constexpr float bubbleW = 0.790f;
+    constexpr int maxLines = 3;
+    float y = bottom;
+    int skipped = 0;
+    for (int i = (int)messages.size() - 1; i >= 0; --i) {
+        const Notif& msg = messages[(size_t)i];
+        const std::vector<std::string> lines = wrapToWidth(msg.body, bubbleW - 0.050f, 0.025f, 0, 400);
+        const int shown = (std::min)((int)lines.size(), maxLines);
+        const float bubbleH = 0.034f + (float)shown * 0.032f;
+        const float blockH = bubbleH + 0.034f;
+        if (y - blockH < top) { ++skipped; continue; }
+        y -= blockH;
+        const float x = kMargin + 0.006f;
+        box(x, y + 0.020f, bubbleW, bubbleH, 0xEFEAF6FF, 0.018f);
+        const std::string stamp = msg.created > 0 ? relativeText(msg.created) : std::string();
+        text(stamp, x + 0.018f, y, 0.020f, kFaint, 0, 2);
+        clipBegin(x + 0.016f, y + 0.029f, bubbleW - 0.032f, bubbleH - 0.034f);
+        float ty = y + 0.034f;
+        for (int j = (int)lines.size() - shown; j < (int)lines.size(); ++j) {
+            text(lines[(size_t)j], x + 0.026f, ty, 0.025f, 0x1A1026FF);
+            ty += 0.032f;
+        }
+        clipEnd();
+        y -= 0.006f;
     }
-    clipEnd();
-
-    float after = bubbleY + bubbleH + 0.018f;
-    if (n.replied) {
-        const float bw = 0.300f;
-        box(bubbleX + bubbleW - bw, after, bw, 0.062f, accent, 0.020f);
-        textIn("You replied", bubbleX + bubbleW - bw / 2.0f, after, 0.062f, 0.028f, 0x12081AFF, 1);
-        after += 0.078f;
-    }
-
-    if ((int)lines.size() > visible) {
-        const int done = (std::min)(ui.detailScroll + visible, (int)lines.size());
-        const std::string more = std::to_string(done) + " of " + std::to_string(lines.size());
-        textRight(more, kRight, after, 0.028f, 0.024f, kFaint);
-    }
+    if (skipped > 0)
+        textIn(std::to_string(skipped) + " older message(s) above", 0.5f, top, 0.040f, 0.022f, kDim, 1, 2);
 }
-
 void drawEmpty(const Store& store) {
     const float cx = 0.5f;
     const char* title = store.ready() ? "No notifications" : "Waiting for Windows";
@@ -458,7 +453,7 @@ void drawEmpty(const Store& store) {
 int tabRowsVisible() { return kRows; }
 
 int detailLineCount(const Notif& n) {
-    return (int)wrapToWidth(n.body, 0.798f, 0.028f, 0, 400).size();
+    return (int)wrapToWidth(n.body, 0.740f, 0.025f, 0, 400).size();
 }
 
 const wchar_t* tabName(int tab) {
@@ -482,14 +477,39 @@ std::string kbKey(int row, int col) {
     return kKbActions[col];
 }
 
+namespace {
+bool sameConversation(const Notif& a, const Notif& b) {
+    return toLower(a.app) == toLower(b.app) &&
+           toLower(singleLine(a.title)) == toLower(singleLine(b.title));
+}
+}
+
 std::vector<Notif> visibleItems(const Store& store, int tab) {
     std::vector<Notif> out;
     for (const auto& n : store.snapshot()) {
         if (tab == 1 && n.app != "WhatsApp") continue;
         if (tab == 2 && n.app != "Instagram") continue;
         if (tab == 3 && (n.app == "WhatsApp" || n.app == "Instagram")) continue;
-        out.push_back(n);
+        auto found = std::find_if(out.begin(), out.end(), [&](const Notif& item) {
+            return sameConversation(item, n);
+        });
+        if (found == out.end()) out.push_back(n);
+        else if (n.created > found->created || (n.created == found->created && n.id > found->id))
+            *found = n;
     }
+    std::stable_sort(out.begin(), out.end(), [](const Notif& a, const Notif& b) {
+        return a.created != b.created ? a.created > b.created : a.id > b.id;
+    });
+    return out;
+}
+
+std::vector<Notif> conversationItems(const Store& store, const Notif& selected) {
+    std::vector<Notif> out;
+    for (const auto& n : store.snapshot())
+        if (sameConversation(n, selected)) out.push_back(n);
+    std::stable_sort(out.begin(), out.end(), [](const Notif& a, const Notif& b) {
+        return a.created != b.created ? a.created < b.created : a.id < b.id;
+    });
     return out;
 }
 
